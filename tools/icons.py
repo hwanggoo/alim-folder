@@ -25,132 +25,102 @@ def smile(x0, x1, y, depth):
     return f'M{x0},{y} Q{mid},{y + depth} {x1},{y} Q{mid},{y + depth * 0.55} {x0},{y} Z'
 
 
-FOLDER = ('M2.5,7 A2,2 0 0 1 4.5,5 H9.3 A1.6,1.6 0 0 1 10.4,5.45 L11.9,6.9 H19.5 A2,2 0 0 1 21.5,8.9 '
-          'V17.5 A2,2 0 0 1 19.5,19.5 H4.5 A2,2 0 0 1 2.5,17.5 Z')
+FOLDER = ('M3,7 A1.8,1.8 0 0 1 4.8,5.2 H9.4 L11.4,7.2 H19.2 A1.8,1.8 0 0 1 21,9 V17.2 '
+          'A1.8,1.8 0 0 1 19.2,19 H4.8 A1.8,1.8 0 0 1 3,17.2 Z')
 
-# iOS 느낌: 단순한 꽉 찬 도형, 둥근 모서리, 얼굴·장식 없음 (SF Symbols를 베끼지 않은 자체 도형)
+# 선으로만 그린 심볼 (둥근 끝, 선 굵기 1.8). 각 항목 = 선 path 목록
 ICONS = {
     'ic_cat_ad': ('광고', [
-        ('M3,10.3 A1.8,1.8 0 0 1 4.8,8.5 H7.6 L15,4.6 A0.9,0.9 0 0 1 16.3,5.4 V18.6 A0.9,0.9 0 0 1 15,19.4 '
-         'L7.6,15.5 H4.8 A1.8,1.8 0 0 1 3,13.7 Z', False),
-        ('M18.2,9.4 A0.9,0.9 0 0 1 19.6,8.9 A4.2,4.2 0 0 1 19.6,15.1 A0.9,0.9 0 0 1 18.2,14.6 Z', False),
-        ('M7.8,16.2 H10.2 L11,19.6 A0.9,0.9 0 0 1 10.1,20.7 H9.3 A0.9,0.9 0 0 1 8.4,20 Z', False),
+        'M4,10 V14 A1,1 0 0 0 5,15 H7.5 L15,19 V5 L7.5,9 H5 A1,1 0 0 0 4,10 Z',
+        'M18,9.3 A3.6,3.6 0 0 1 18,14.7',
+        'M8.2,15.4 L9.3,19.5',
     ]),
-    'ic_cat_finance': ('금융', [  # 카드
-        (rrect(2.5, 5, 19, 14, 2.6) + ' M2.5,8.4 H21.5 V10.8 H2.5 Z ' + rrect(5, 14, 5, 2, 1), True),
+    'ic_cat_finance': ('금융', [rrect(3, 5.5, 18, 13, 2.5), 'M3,9.8 H21', 'M6.5,15 H10']),
+    'ic_cat_realestate': ('부동산', ['M3.8,10.6 L12,4 L20.2,10.6', 'M6,9 V19.5 H18 V9', 'M10,19.5 V14.5 H14 V19.5']),
+    'ic_cat_shopping': ('결제·쇼핑', [
+        'M5.5,8 H18.5 L17.7,19.4 A1.1,1.1 0 0 1 16.6,20.4 H7.4 A1.1,1.1 0 0 1 6.3,19.4 Z',
+        'M9,10.5 V7 A3,3 0 0 1 15,7 V10.5',
     ]),
-    'ic_cat_realestate': ('부동산', [  # 집
-        ('M11.1,3.4 A1.4,1.4 0 0 1 12.9,3.4 L20.6,10 A0.9,0.9 0 0 1 20,11.6 H18.8 V18.6 A1.9,1.9 0 0 1 16.9,20.5 '
-         'H14.2 V15.4 A1.2,1.2 0 0 0 13,14.2 H11 A1.2,1.2 0 0 0 9.8,15.4 V20.5 H7.1 A1.9,1.9 0 0 1 5.2,18.6 '
-         'V11.6 H4 A0.9,0.9 0 0 1 3.4,10 Z', False),
+    'ic_cat_delivery': ('배달·생활', [
+        'M6,3.5 V8.3 A2.2,2.2 0 0 0 10.4,8.3 V3.5', 'M8.2,3.5 V20.5',
+        'M16.6,20.5 V3.5 C18.4,4.6 19.2,7 19.2,9.6 V13.2 H16.6',
     ]),
-    'ic_cat_shopping': ('결제·쇼핑', [  # 가방
-        ('M8.3,8 V7.2 A3.7,3.7 0 0 1 15.7,7.2 V8 H14 V7.2 A2,2 0 0 0 10,7.2 V8 Z', False),
-        ('M5.6,8 H18.4 A1.1,1.1 0 0 1 19.5,9.1 L18.9,18.6 A2,2 0 0 1 16.9,20.5 H7.1 A2,2 0 0 1 5.1,18.6 '
-         'L4.5,9.1 A1.1,1.1 0 0 1 5.6,8 Z', False),
+    'ic_cat_transport': ('교통·이동', [
+        'M4,17 V12.6 L6,7.4 A1.6,1.6 0 0 1 7.5,6.4 H16.5 A1.6,1.6 0 0 1 18,7.4 L20,12.6 V17 Z',
+        'M4,12.6 H20', 'M6.6,17 V19.2', 'M17.4,17 V19.2', 'M7.2,14.8 H8.4', 'M15.6,14.8 H16.8',
     ]),
-    'ic_cat_delivery': ('배달·생활', [  # 포크와 나이프
-        (rrect(5, 3, 1.3, 5.8, 0.65), False),
-        (rrect(7.35, 3, 1.3, 5.8, 0.65), False),
-        (rrect(9.7, 3, 1.3, 5.8, 0.65), False),
-        ('M5,8.2 H11 V9.4 A3,3 0 0 1 8.85,12.3 V19.9 A0.85,0.85 0 0 1 7.15,19.9 V12.3 A3,3 0 0 1 5,9.4 Z', False),
-        ('M15,3.4 A0.6,0.6 0 0 1 15.7,2.9 C17.9,3.5 19,6.4 19,10 V12.6 H16.8 V19.9 A0.9,0.9 0 0 1 15,19.9 Z', False),
+    'ic_cat_jobs': ('구인·부업', [
+        rrect(3, 7.5, 18, 12, 2.2),
+        'M9,7.5 V5.6 A1.1,1.1 0 0 1 10.1,4.5 H13.9 A1.1,1.1 0 0 1 15,5.6 V7.5', 'M3,12.6 H21',
     ]),
-    'ic_cat_transport': ('교통·이동', [  # 자동차
-        ('M4.2,11.2 L6,6.6 A2,2 0 0 1 7.9,5.3 H16.1 A2,2 0 0 1 18,6.6 L19.8,11.2 A2,2 0 0 1 21,13 V17.2 '
-         'A1,1 0 0 1 20,18.2 H19 V19.4 A1.1,1.1 0 0 1 16.8,19.4 V18.2 H7.2 V19.4 A1.1,1.1 0 0 1 5,19.4 V18.2 '
-         'H4 A1,1 0 0 1 3,17.2 V13 A2,2 0 0 1 4.2,11.2 Z '
-         'M7.6,7.3 H16.4 L17.7,10.8 H6.3 Z ' + circle(6.6, 14.3, 1.25) + ' ' + circle(17.4, 14.3, 1.25), True),
+    'ic_cat_messenger': ('메신저·메일', [
+        'M12,4 C17,4 20.5,7.1 20.5,11 C20.5,14.9 17,18 12,18 C11,18 10,17.9 9.1,17.6 L5,19.5 L6.1,16 '
+        'C4.5,14.7 3.5,13 3.5,11 C3.5,7.1 7,4 12,4 Z',
     ]),
-    'ic_cat_jobs': ('구인·부업', [  # 서류가방
-        ('M9,7.5 V5.8 A1.6,1.6 0 0 1 10.6,4.2 H13.4 A1.6,1.6 0 0 1 15,5.8 V7.5 H13.4 V6 A0.4,0.4 0 0 0 13,5.6 '
-         'H11 A0.4,0.4 0 0 0 10.6,6 V7.5 Z', False),
-        (rrect(2.5, 7.5, 19, 12.5, 2.4) + ' M2.5,12.2 H21.5 V13.4 H2.5 Z', True),
+    'ic_cat_social': ('소셜', [
+        circle(9, 8.2, 3), 'M3.5,19.5 C3.5,15.8 6,13.9 9,13.9 C12,13.9 14.5,15.8 14.5,19.5',
+        'M15,5.4 A2.9,2.9 0 0 1 15,11', 'M16.9,14 C19.2,14.5 20.6,16.3 20.6,19.5',
     ]),
-    'ic_cat_messenger': ('메신저·메일', [  # 말풍선
-        (ellipse(12, 11, 9.3, 7.6), False),
-        ('M5.2,15.6 Q5.4,18.8 3.6,20.4 Q7.2,20.4 9.6,18 Z', False),
+    'ic_cat_content': ('콘텐츠·게임', [rrect(3, 5, 18, 14, 2.6), 'M10.2,9.2 L15,12 L10.2,14.8 Z']),
+    'ic_cat_news': ('뉴스·포털', [rrect(4, 3.8, 16, 16.4, 2.2), 'M7.5,8.2 H16.5', 'M7.5,11.8 H16.5', 'M7.5,15.4 H13']),
+    'ic_cat_public': ('공공·통신', [
+        'M3.5,8.6 L12,4 L20.5,8.6 Z', 'M6,11.4 V17', 'M10,11.4 V17', 'M14,11.4 V17', 'M18,11.4 V17', 'M3.5,20 H20.5',
     ]),
-    'ic_cat_social': ('소셜', [  # 사람 둘
-        (circle(9, 7.8, 3.3), False),
-        ('M2.2,18.6 C2.2,15 5.1,13 9,13 C12.9,13 15.8,15 15.8,18.6 A1,1 0 0 1 14.8,19.6 H3.2 A1,1 0 0 1 2.2,18.6 Z', False),
-        (circle(16.6, 8.6, 2.6), False),
-        ('M16.4,13.1 C19.6,13.1 21.8,14.8 21.8,17.9 A0.9,0.9 0 0 1 20.9,18.8 H17.3 C17.3,16.4 16.6,14.6 15.2,13.3 '
-         'C15.6,13.2 16,13.1 16.4,13.1 Z', False),
+    'ic_cat_phone': ('폰·사진·건강', [
+        rrect(3, 5, 18, 14, 2.4), 'M3.6,16.8 L9,11.5 L13,15.5 L15.4,13.1 L20.4,17.6', circle(15.8, 9, 1.4),
     ]),
-    'ic_cat_content': ('콘텐츠·게임', [  # 재생 화면
-        (rrect(2.5, 5, 19, 14, 3) + ' M10,9.2 A0.6,0.6 0 0 1 10.9,8.7 L15.2,11.5 A0.6,0.6 0 0 1 15.2,12.5 '
-         'L10.9,15.3 A0.6,0.6 0 0 1 10,14.8 Z', True),
-    ]),
-    'ic_cat_news': ('뉴스·포털', [  # 신문
-        (rrect(3.5, 3.8, 17, 16.4, 2.4) + ' ' + rrect(6.2, 6.6, 11.6, 2.2, 0.6) + ' ' + rrect(6.2, 10.8, 5, 5.8, 0.8)
-         + ' ' + rrect(12.8, 10.8, 5, 1.4, 0.6) + ' ' + rrect(12.8, 13.3, 5, 1.4, 0.6) + ' '
-         + rrect(6.2, 17.2, 11.6, 1.2, 0.6), True),
-    ]),
-    'ic_cat_public': ('공공·통신', [  # 기둥 건물
-        ('M11.4,2.9 A1.2,1.2 0 0 1 12.6,2.9 L20.9,7.4 A0.8,0.8 0 0 1 20.5,8.9 H3.5 A0.8,0.8 0 0 1 3.1,7.4 Z', False),
-        (rrect(4.5, 10, 2.3, 7, 0.6), False),
-        (rrect(8.6, 10, 2.3, 7, 0.6), False),
-        (rrect(13.1, 10, 2.3, 7, 0.6), False),
-        (rrect(17.2, 10, 2.3, 7, 0.6), False),
-        (rrect(2.8, 18, 18.4, 2.5, 0.8), False),
-    ]),
-    'ic_cat_phone': ('폰·사진·건강', [  # 사진
-        (rrect(2.5, 4.5, 19, 15, 2.6) + ' M5,17 L9.4,11.4 A0.7,0.7 0 0 1 10.5,11.4 L13.4,15 L15.1,12.9 '
-         'A0.7,0.7 0 0 1 16.2,12.9 L19,17 Z ' + circle(15.6, 8.6, 1.7), True),
-    ]),
-    'ic_cat_other': ('기타', [(FOLDER, False)]),
-    'ic_folder': ('알림 폴더', [(FOLDER, False)]),
+    'ic_cat_other': ('기타', [FOLDER]),
+    'ic_folder': ('알림 폴더', [FOLDER]),
 }
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DRAW = ROOT / 'app/src/main/res/drawable'
 
 
-def vector(paths, size=24, group=''):
+def vector(paths, size=24, group='', color='#FFFFFFFF', width=1.8, extra=''):
     body = ''
-    for d, eo in paths:
-        fill = '\n        android:fillType="evenOdd"' if eo else ''
-        color = '#FFFFFFFF'
-        if isinstance(d, tuple):  # (path, color)
-            d, color = d
-        body += f'''
+    for d in paths:
+        body += f"""
     <path
-        android:fillColor="{color}"{fill}
-        android:pathData="{d}" />'''
+        android:fillColor="#00000000"
+        android:strokeColor="{color}"
+        android:strokeWidth="{width}"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="{d}" />"""
+    body += extra
     if group:
         body = f'\n    <group {group}>' + body.replace('\n', '\n    ') + '\n    </group>'
-    return f'''<?xml version="1.0" encoding="utf-8"?>
+    return f"""<?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="{size}dp"
     android:height="{size}dp"
     android:viewportWidth="{size}"
     android:viewportHeight="{size}">{body}
 </vector>
-'''
+"""
 
 
 if __name__ == '__main__':
     for name, (_, paths) in ICONS.items():
         (DRAW / f'{name}.xml').write_text(vector(paths), encoding='utf-8')
-    # 런처 아이콘: 흰 폴더 + 빨간 알림 배지 (108dp 캔버스 가운데)
-    launcher = [(FOLDER, False), ((circle(19.4, 6.4, 2.9), '#FFFF3B30'), False)]
-    (DRAW / 'ic_launcher_fg.xml').write_text(vector(launcher, 108,
-        'android:scaleX="2.25"\n        android:scaleY="2.25"\n        android:translateX="27"\n        android:translateY="27"'),
-        encoding='utf-8')
+    # 런처 아이콘: 파스텔 파랑 배경 + 검은 선 폴더 + 주황 점
+    dot = f"""
+    <path
+        android:fillColor="#FFFFA94D"
+        android:pathData="{circle(19.2, 6.4, 2.6)}" />"""
+    (DRAW / 'ic_launcher_fg.xml').write_text(vector([FOLDER], 108,
+        'android:scaleX="2.25"\n        android:scaleY="2.25"\n        android:translateX="27"\n        android:translateY="27"',
+        color='#FF1C1C1E', width=1.6, extra=dot), encoding='utf-8')
 
+    bgs = ['#B8B8BE', '#FFA94D', '#FFA94D', '#74B3FF', '#74B3FF', '#74B3FF', '#74B3FF',
+           '#FFA94D', '#74B3FF', '#7ED69A', '#7ED69A', '#FFA94D', '#7ED69A', '#7ED69A', '#74B3FF']
     def svg(paths):
-        out = ''
-        for d, eo in paths:
-            col = '#fff'
-            if isinstance(d, tuple):
-                d, col = d
-            out += f'<path fill="{col}" fill-rule="{"evenodd" if eo else "nonzero"}" d="{d}"/>'
-        return out
+        return ''.join(f'<path fill="none" stroke="#1C1C1E" stroke-width="1.8" stroke-linecap="round" '
+                       f'stroke-linejoin="round" d="{d}"/>' for d in paths)
     cells = ''.join(
-        f'<div class="c"><div class="t" style="background:{bg}"><svg viewBox="0 0 24 24" width="96" height="96">{svg(p)}</svg></div><div>{f}</div></div>'
-        for (_, (f, p)), bg in zip(ICONS.items(), ['#8E8E93', '#FF3B30', '#FF3B30', '#007AFF', '#007AFF', '#007AFF', '#007AFF',
-                                                    '#FF3B30', '#007AFF', '#34C759', '#34C759', '#FF3B30', '#34C759', '#34C759', '#007AFF']))
+        f'<div class="c"><div class="t" style="background:{bg}"><svg viewBox="0 0 24 24" width="84" height="84">{svg(p)}</svg></div><div>{f}</div></div>'
+        for (_, (f, p)), bg in zip(ICONS.items(), bgs))
     (ROOT / 'tools/icons_preview.html').write_text(
         '<html><meta charset="utf-8"><body style="margin:0;background:#F2F2F7;font-family:Noto Sans CJK KR;color:#111">'
         '<style>.g{display:flex;flex-wrap:wrap;gap:22px;padding:24px;width:900px}.c{text-align:center;font-size:18px}'

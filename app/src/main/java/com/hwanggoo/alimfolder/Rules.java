@@ -99,10 +99,10 @@ final class Rules {
 
     private Rules(Context c) {
         // 규칙 파일이 없어도 쓸 수 있는 기본 색
-        levelColor.put("높음", 0xFFFF3B30); levelEmoji.put("높음", "🔴");
-        levelColor.put("보통", 0xFF007AFF); levelEmoji.put("보통", "🔵");
-        levelColor.put("낮음", 0xFF34C759); levelEmoji.put("낮음", "🟢");
-        levelColor.put("광고", 0xFF8E8E93); levelEmoji.put("광고", "⚪");
+        levelColor.put("높음", 0xFFFFA94D); levelEmoji.put("높음", "🟠");
+        levelColor.put("보통", 0xFF74B3FF); levelEmoji.put("보통", "🔵");
+        levelColor.put("낮음", 0xFF7ED69A); levelEmoji.put("낮음", "🟢");
+        levelColor.put("광고", 0xFFB8B8BE); levelEmoji.put("광고", "⚪");
         try {
             JSONObject root = new JSONObject(readAsset(c, "rules.json"));
 
@@ -191,7 +191,7 @@ final class Rules {
 
     int color(Context c, String folder) {
         Integer col = levelColor.get(importance(c, folder));
-        return col == null ? 0xFF8E8E93 : col;
+        return col == null ? 0xFFB8B8BE : col;
     }
 
     String emoji(Context c, String folder) {

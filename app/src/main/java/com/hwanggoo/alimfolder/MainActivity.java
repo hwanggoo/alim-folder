@@ -10,6 +10,9 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -35,6 +38,8 @@ import java.util.Map;
 public class MainActivity extends Activity
         implements SharedPreferences.OnSharedPreferenceChangeListener {
 
+    private static final int INK = Color.rgb(0x1C, 0x1C, 0x1E);      // 아이콘·글자 (검정)
+    private static final int INK_SOFT = Color.rgb(0x3A, 0x3A, 0x3C);
     private TextView statusView;
     private Button permButton;
     private TextView countView;
@@ -176,7 +181,7 @@ public class MainActivity extends Activity
         root.addView(chipScroll);
 
         TextView legend = new TextView(this);
-        legend.setText("🔴 높음  🔵 보통  🟢 낮음  ⚪ 광고 · 폴더 버튼을 길게 누르면 중요도 변경");
+        legend.setText("🟠 높음  🔵 보통  🟢 낮음  ⚪ 광고 · 폴더 버튼을 길게 누르면 중요도 변경");
         legend.setTextSize(12);
         legend.setTextColor(Color.GRAY);
         legend.setPadding(0, dp(4), 0, 0);
@@ -297,22 +302,22 @@ public class MainActivity extends Activity
 
     private void addChip(String label, String folder) {
         Rules rules = Rules.get(this);
-        int color = folder == null ? Color.rgb(0x3A, 0x3A, 0x3C) : rules.color(this, folder);
+        int color = folder == null ? Color.rgb(0xE5, 0xE5, 0xEA) : rules.color(this, folder);
         boolean on = folder == null ? selectedFolder == null : folder.equals(selectedFolder);
 
         TextView chip = new TextView(this);
         chip.setText(label);
         chip.setTextSize(14);
         chip.setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-        chip.setTextColor(on ? Color.WHITE : color);
+        chip.setTextColor(on ? INK : INK_SOFT);
         chip.setPadding(dp(14), dp(8), dp(14), dp(8));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(18));
-        // iOS 느낌: 선택 안 된 버튼은 옅은 색 배경, 선택된 버튼은 진한 색
-        bg.setColor(on ? color : (color & 0x00FFFFFF) | 0x1F000000);
+        // 파스텔: 선택된 버튼은 파스텔 색, 나머지는 더 옅게
+        bg.setColor(on ? color : (color & 0x00FFFFFF) | 0x59000000);
         chip.setBackground(bg);
         if (folder != null) {
-            chip.setCompoundDrawables(tinted(Rules.icon(folder), on ? Color.WHITE : color, 18), null, null, null);
+            chip.setCompoundDrawables(tinted(Rules.icon(folder), INK, 18), null, null, null);
             chip.setCompoundDrawablePadding(dp(6));
         }
         chip.setGravity(Gravity.CENTER_VERTICAL);
@@ -406,9 +411,12 @@ public class MainActivity extends Activity
             Rules rules = Rules.get(MainActivity.this);
             String tag = it.ad ? "광고" + (it.category.isEmpty() || Rules.OTHER.equals(it.category) ? "" : "·" + it.category) : it.folder;
             int col = rules.color(MainActivity.this, it.folder);
-            head.setText(tag + " · " + it.app + " · " + DateUtils.getRelativeTimeSpanString(it.time));
-            head.setTextColor(col);
-            head.setCompoundDrawables(tinted(Rules.icon(it.ad ? Rules.AD_FOLDER : it.folder), col, 16), null, null, null);
+            SpannableString line = new SpannableString("● " + tag + " · " + it.app + " · "
+                    + DateUtils.getRelativeTimeSpanString(it.time));
+            line.setSpan(new ForegroundColorSpan(col), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            head.setText(line);
+            head.setTextColor(INK_SOFT);
+            head.setCompoundDrawables(tinted(Rules.icon(it.ad ? Rules.AD_FOLDER : it.folder), INK, 16), null, null, null);
             head.setCompoundDrawablePadding(dp(6));
             head.setGravity(Gravity.CENTER_VERTICAL);
             String b = it.title;

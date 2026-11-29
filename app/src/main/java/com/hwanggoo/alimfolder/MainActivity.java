@@ -38,8 +38,8 @@ import java.util.Map;
 public class MainActivity extends Activity
         implements SharedPreferences.OnSharedPreferenceChangeListener {
 
-    private static final int INK = Color.rgb(0x1C, 0x1C, 0x1E);      // 아이콘·글자 (검정)
-    private static final int INK_SOFT = Color.rgb(0x3A, 0x3A, 0x3C);
+    private int inkSoft;   // 보조 글자색 (라이트: 진회색, 다크: 밝은 회색)
+    private int neutral;   // '전체' 버튼 색
     private TextView statusView;
     private Button permButton;
     private TextView countView;
@@ -52,6 +52,9 @@ public class MainActivity extends Activity
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        boolean night = Rules.isNight(this);
+        inkSoft = night ? Color.rgb(0xC7, 0xC7, 0xCC) : Color.rgb(0x3A, 0x3A, 0x3C);
+        neutral = night ? Color.rgb(0xAE, 0xAE, 0xB2) : Color.rgb(0x63, 0x63, 0x66);
         setContentView(buildUi());
 
         if (Build.VERSION.SDK_INT >= 33
@@ -128,6 +131,11 @@ public class MainActivity extends Activity
             }
         });
         root.addView(battery);
+
+        Button ongoing = new Button(this);
+        ongoing.setText("상시 알림 정리 (걸음 수 등)");
+        ongoing.setOnClickListener(v -> showOngoing());
+        root.addView(ongoing);
 
         Switch enabled = new Switch(this);
         enabled.setText("광고 알림을 광고 폴더에 모으기");
@@ -303,10 +311,10 @@ public class MainActivity extends Activity
     private void addChip(String label, String folder) {
         Rules rules = Rules.get(this);
         // 같은 색 계열: 선택 = 진한 배경 + 흰 글자, 미선택 = 옅은 배경 + 진한 글자
-        int deep = folder == null ? INK_SOFT : rules.color(this, folder);
-        int light = folder == null ? Color.rgb(0xEE, 0xEE, 0xF1) : rules.tint(this, folder);
+        int deep = folder == null ? neutral : rules.color(this, folder);
+        int light = folder == null ? Rules.withAlpha(neutral, Rules.isNight(this) ? 0.18f : 0.12f) : rules.tint(this, folder);
         boolean on = folder == null ? selectedFolder == null : folder.equals(selectedFolder);
-        int fg = on ? Color.WHITE : deep;
+        int fg = on ? (Rules.isNight(this) ? Color.rgb(0x1C, 0x1C, 0x1E) : Color.WHITE) : deep;
 
         TextView chip = new TextView(this);
         chip.setText(label);
@@ -361,6 +369,54 @@ public class MainActivity extends Activity
         d.setTint(color);
         d.setBounds(0, 0, dp(sizeDp), dp(sizeDp));
         return d;
+    }
+
+    /**
+     * 걸음 수·실행 중 표시 같은 상시 알림은 안드로이드가 다른 앱이 지우는 걸 막아둠.
+     * 대신 목록을 보여주고, 누르면 그 알림 종류의 설정 화면으로 바로 보내 끌 수 있게 한다.
+     */
+    private void showOngoing() {
+        if (AdListenerService.instance == null) {
+            Toast.makeText(this, "알림 접근 권한을 먼저 켜주세요", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        List<android.service.notification.StatusBarNotification> list = AdListenerService.ongoing(this);
+        if (list.isEmpty()) {
+            new AlertDialog.Builder(this).setMessage("지금 떠 있는 상시 알림이 없어요").setPositiveButton("확인", null).show();
+            return;
+        }
+        String[] labels = new String[list.size()];
+        for (int i = 0; i < list.size(); i++) {
+            android.app.Notification n = list.get(i).getNotification();
+            CharSequence t = n.extras.getCharSequence(android.app.Notification.EXTRA_TITLE);
+            labels[i] = AdListenerService.appLabel(this, list.get(i).getPackageName())
+                    + (t == null || t.length() == 0 ? "" : "  ·  " + t);
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("상시 알림 " + list.size() + "개")
+                .setItems(labels, (d, which) -> openChannelSettings(list.get(which)))
+                .setNegativeButton("닫기", null)
+                .show();
+        Toast.makeText(this, "누르면 그 알림 설정으로 이동해요. 거기서 끄면 사라져요", Toast.LENGTH_LONG).show();
+    }
+
+    private void openChannelSettings(android.service.notification.StatusBarNotification sbn) {
+        String pkg = sbn.getPackageName();
+        String ch = sbn.getNotification().getChannelId();
+        try {
+            Intent i = new Intent(ch != null ? Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS
+                    : Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, pkg);
+            if (ch != null) i.putExtra(Settings.EXTRA_CHANNEL_ID, ch);
+            startActivity(i);
+        } catch (Exception e) {
+            try {
+                startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, pkg));
+            } catch (Exception e2) {
+                Toast.makeText(this, "설정 화면을 열 수 없어요", Toast.LENGTH_SHORT).show();
+            }
+        }
     }
 
     private void askImportance(String folder) {
@@ -435,7 +491,7 @@ public class MainActivity extends Activity
             line.setSpan(new ForegroundColorSpan(deep), 0, tag.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             line.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), 0, tag.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             head.setText(line);
-            head.setTextColor(INK_SOFT);
+            head.setTextColor(inkSoft);
             head.setCompoundDrawables(tile(Rules.icon(tone), deep, light, 26, 16), null, null, null);
             head.setCompoundDrawablePadding(dp(8));
             head.setGravity(Gravity.CENTER_VERTICAL);

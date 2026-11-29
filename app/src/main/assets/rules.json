@@ -398,11 +398,48 @@
       "낮음": "🟢",
       "광고": "⚪"
     },
-    "tints": {
-      "높음": "#FFF0E1",
-      "보통": "#E7F0FF",
-      "낮음": "#E4F5EA",
-      "광고": "#EEEEF1"
+    "colors_dark": {
+      "높음": "#FF9F58",
+      "보통": "#6EA8FF",
+      "낮음": "#62CC8C",
+      "광고": "#AEAEB6"
+    },
+    "tint_alpha": {
+      "light": 0.12,
+      "dark": 0.18
     }
+  },
+  "keep": {
+    "_설명": "폴더로 옮기지 않고 그대로 두는 알림 (버튼이 있는 알람·통화·시스템 알림)",
+    "android_categories": [
+      "alarm",
+      "call",
+      "missed_call",
+      "system",
+      "stopwatch",
+      "navigation",
+      "transport",
+      "progress",
+      "service",
+      "status",
+      "reminder",
+      "event",
+      "sys"
+    ],
+    "apps": [
+      "com.sec.android.app.clockpackage",
+      "com.google.android.deskclock",
+      "com.android.deskclock",
+      "android",
+      "com.android.systemui",
+      "com.android.phone",
+      "com.android.server.telecom",
+      "com.samsung.android.dialer",
+      "com.samsung.android.incallui",
+      "com.google.android.dialer",
+      "com.samsung.android.app.reminder",
+      "com.samsung.android.calendar",
+      "com.google.android.calendar"
+    ]
   }
 }

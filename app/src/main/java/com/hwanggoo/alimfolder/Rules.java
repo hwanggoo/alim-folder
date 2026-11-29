@@ -66,7 +66,10 @@ final class Rules {
     static final String[] LEVELS = {"높음", "보통", "낮음", "광고"};
     private final Map<String, String> folderImportance = new HashMap<>();
     private final Map<String, Integer> levelColor = new HashMap<>();   // 진한 선·글자 색
-    private final Map<String, Integer> levelTint = new HashMap<>();    // 같은 계열의 옅은 배경색
+    private final Map<String, Integer> levelColorDark = new HashMap<>(); // 다크 모드용 밝은 선 색
+    private float tintLight = 0.12f, tintDark = 0.18f;                  // 배경 = 선 색 + 투명도
+    private final java.util.Set<String> keepCategories = new java.util.HashSet<>();
+    private final java.util.Set<String> keepApps = new java.util.HashSet<>();
     private final Map<String, String> levelEmoji = new HashMap<>();
 
     // 카테고리 아이콘 (흰색 실루엣, 알림 아이콘·버튼에 색을 입혀 사용)
@@ -100,10 +103,10 @@ final class Rules {
 
     private Rules(Context c) {
         // 규칙 파일이 없어도 쓸 수 있는 기본 색
-        levelColor.put("높음", 0xFFC8681C); levelTint.put("높음", 0xFFFFF0E1); levelEmoji.put("높음", "🟠");
-        levelColor.put("보통", 0xFF2F6FD6); levelTint.put("보통", 0xFFE7F0FF); levelEmoji.put("보통", "🔵");
-        levelColor.put("낮음", 0xFF2E9457); levelTint.put("낮음", 0xFFE4F5EA); levelEmoji.put("낮음", "🟢");
-        levelColor.put("광고", 0xFF707078); levelTint.put("광고", 0xFFEEEEF1); levelEmoji.put("광고", "⚪");
+        levelColor.put("높음", 0xFFC8681C); levelColorDark.put("높음", 0xFFFF9F58); levelEmoji.put("높음", "🟠");
+        levelColor.put("보통", 0xFF2F6FD6); levelColorDark.put("보통", 0xFF6EA8FF); levelEmoji.put("보통", "🔵");
+        levelColor.put("낮음", 0xFF2E9457); levelColorDark.put("낮음", 0xFF62CC8C); levelEmoji.put("낮음", "🟢");
+        levelColor.put("광고", 0xFF707078); levelColorDark.put("광고", 0xFFAEAEB6); levelEmoji.put("광고", "⚪");
         try {
             JSONObject root = new JSONObject(readAsset(c, "rules.json"));
 
@@ -141,12 +144,25 @@ final class Rules {
             if (imp != null) {
                 JSONObject colors = imp.optJSONObject("colors");
                 JSONObject emoji = imp.optJSONObject("emoji");
-                JSONObject tints = imp.optJSONObject("tints");
+                JSONObject dark = imp.optJSONObject("colors_dark");
+                JSONObject ta = imp.optJSONObject("tint_alpha");
+                if (ta != null) {
+                    tintLight = (float) ta.optDouble("light", tintLight);
+                    tintDark = (float) ta.optDouble("dark", tintDark);
+                }
                 for (String lv : LEVELS) {
                     if (colors != null && colors.has(lv)) levelColor.put(lv, Color.parseColor(colors.getString(lv)));
-                    if (tints != null && tints.has(lv)) levelTint.put(lv, Color.parseColor(tints.getString(lv)));
+                    if (dark != null && dark.has(lv)) levelColorDark.put(lv, Color.parseColor(dark.getString(lv)));
                     if (emoji != null && emoji.has(lv)) levelEmoji.put(lv, emoji.getString(lv));
                 }
+            }
+
+            JSONObject keep = root.optJSONObject("keep");
+            if (keep != null) {
+                JSONArray kc = keep.optJSONArray("android_categories");
+                if (kc != null) for (int i = 0; i < kc.length(); i++) keepCategories.add(kc.getString(i));
+                JSONArray ka = keep.optJSONArray("apps");
+                if (ka != null) for (int i = 0; i < ka.length(); i++) keepApps.add(ka.getString(i));
             }
 
             JSONObject fb = root.getJSONObject("android_category_fallback");
@@ -192,15 +208,31 @@ final class Rules {
         return LEVELS.length;
     }
 
-    int color(Context c, String folder) {
-        Integer col = levelColor.get(importance(c, folder));
-        return col == null ? 0xFF707078 : col;
+    static boolean isNight(Context c) {
+        return (c.getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
     }
 
-    /** 같은 계열의 옅은 배경색 (아이콘 타일·버튼 배경). */
+    /** 진한 선·글자 색 (다크 모드에선 밝은 버전). */
+    int color(Context c, String folder) {
+        String lv = importance(c, folder);
+        Integer col = (isNight(c) ? levelColorDark : levelColor).get(lv);
+        return col == null ? 0xFF8E8E93 : col;
+    }
+
+    /** 배경 = 같은 색에 투명도만 준 것 (라이트 12%, 다크 18%). 어떤 바탕에도 자연스럽게 섞인다. */
     int tint(Context c, String folder) {
-        Integer col = levelTint.get(importance(c, folder));
-        return col == null ? 0xFFEEEEF1 : col;
+        return withAlpha(color(c, folder), isNight(c) ? tintDark : tintLight);
+    }
+
+    static int withAlpha(int color, float a) {
+        return (color & 0x00FFFFFF) | (Math.round(a * 255) << 24);
+    }
+
+    /** 알람·통화·시스템처럼 버튼이 중요한 알림은 폴더로 옮기지 않는다. */
+    boolean keep(String pkg, String androidCat) {
+        return keepApps.contains(pkg) || (androidCat != null && keepCategories.contains(androidCat));
     }
 
     String emoji(Context c, String folder) {

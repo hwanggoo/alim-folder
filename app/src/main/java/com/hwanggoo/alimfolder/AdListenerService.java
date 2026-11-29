@@ -51,10 +51,14 @@ public class AdListenerService extends NotificationListenerService {
 
     // 원래 알림을 눌렀을 때 열리던 화면 (앱이 살아있는 동안만 보관)
     private static final Map<String, PendingIntent> INTENTS = new HashMap<>();
+    // 원래 알림의 버튼(끄기·답장 등) — 폴더 안에서도 그대로 쓸 수 있게
+    private static final Map<String, Notification.Action[]> ACTIONS = new HashMap<>();
     private static final Map<String, Bitmap> APP_ICONS = new HashMap<>();
+    static volatile AdListenerService instance;
 
     @Override
     public void onListenerConnected() {
+        instance = this;
         ensureChannel(this);
         try {
             StatusBarNotification[] active = getActiveNotifications();
@@ -64,6 +68,34 @@ public class AdListenerService extends NotificationListenerService {
         } catch (Exception ignored) {
         }
         refreshFolder(this);
+    }
+
+    @Override
+    public void onListenerDisconnected() {
+        instance = null;
+    }
+
+    /** 지금 떠 있는 상시 알림(걸음 수·실행 중 표시 등). 다른 앱이 지울 수 없어서 목록만 보여준다. */
+    static List<StatusBarNotification> ongoing(Context c) {
+        List<StatusBarNotification> out = new ArrayList<>();
+        AdListenerService s = instance;
+        if (s == null) return out;
+        try {
+            StatusBarNotification[] active = s.getActiveNotifications();
+            if (active == null) return out;
+            Set<String> seen = new HashSet<>();
+            Rules rules = Rules.get(c);
+            for (StatusBarNotification sbn : active) {
+                if (c.getPackageName().equals(sbn.getPackageName())) continue;
+                if (sbn.isClearable() && !sbn.isOngoing()) continue;
+                if (rules.keep(sbn.getPackageName(), sbn.getNotification().category)) continue;
+                if ("android".equals(sbn.getPackageName()) || "com.android.systemui".equals(sbn.getPackageName())) continue;
+                String k = sbn.getPackageName() + "|" + sbn.getNotification().getChannelId();
+                if (seen.add(k)) out.add(sbn);
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
     }
 
     @Override
@@ -118,6 +150,11 @@ public class AdListenerService extends NotificationListenerService {
 
         String pkg = sbn.getPackageName();
         String app = appLabel(this, pkg);
+        if (Rules.get(this).keep(pkg, n.category)) {
+            Store.log(this, app + " (" + pkg + ")\n" + (title.isEmpty() ? text : title)
+                    + "\n→ 그대로  [알람·통화·시스템 알림]");
+            return;
+        }
         Rules.Result r = Rules.get(this).classify(pkg, title, all, n.category, messaging, Store.keywords(this));
 
         Store.log(this, app + " (" + pkg + ")\n" + (title.isEmpty() ? text : title)
@@ -140,8 +177,9 @@ public class AdListenerService extends NotificationListenerService {
 
         String replaced = Store.add(this, item);
         synchronized (INTENTS) {
-            if (replaced != null) INTENTS.remove(replaced);
+            if (replaced != null) { INTENTS.remove(replaced); ACTIONS.remove(replaced); }
             if (n.contentIntent != null) INTENTS.put(item.id, n.contentIntent);
+            if (n.actions != null && n.actions.length > 0) ACTIONS.put(item.id, n.actions);
         }
 
         cancelNotification(sbn.getKey());
@@ -257,6 +295,15 @@ public class AdListenerService extends NotificationListenerService {
                 .setShowWhen(true)
                 .setWhen(it.time)
                 .setContentIntent(childIntent(c, it));
+        Notification.Action[] acts;
+        synchronized (INTENTS) {
+            acts = ACTIONS.get(it.id);
+        }
+        if (acts != null) {
+            for (int i = 0; i < Math.min(3, acts.length); i++) {
+                if (acts[i] != null) b.addAction(acts[i]);
+            }
+        }
         Bitmap icon = appIcon(c, it.pkg);
         if (icon != null) b.setLargeIcon(icon);
         return b.build();
@@ -351,8 +398,8 @@ public class AdListenerService extends NotificationListenerService {
 
     static void forget(String id) {
         synchronized (INTENTS) {
-            if (id == null) INTENTS.clear();
-            else INTENTS.remove(id);
+            if (id == null) { INTENTS.clear(); ACTIONS.clear(); }
+            else { INTENTS.remove(id); ACTIONS.remove(id); }
         }
     }
 

@@ -91,7 +91,8 @@
         "가격",
         "수익률"
       ],
-      "action": "묶어서"
+      "action": "묶어서",
+      "importance": "높음"
     },
     "부동산": {
       "keywords": [
@@ -109,7 +110,8 @@
         "등기",
         "중개"
       ],
-      "action": "묶어서"
+      "action": "묶어서",
+      "importance": "높음"
     },
     "결제·쇼핑": {
       "keywords": [
@@ -123,7 +125,8 @@
         "장바구니",
         "구매"
       ],
-      "action": "묶어서"
+      "action": "묶어서",
+      "importance": "보통"
     },
     "배달·생활": {
       "keywords": [
@@ -132,7 +135,8 @@
         "픽업",
         "음식"
       ],
-      "action": "그대로"
+      "action": "그대로",
+      "importance": "보통"
     },
     "교통·이동": {
       "keywords": [
@@ -144,7 +148,8 @@
         "주차",
         "하이패스"
       ],
-      "action": "그대로"
+      "action": "그대로",
+      "importance": "보통"
     },
     "구인·부업": {
       "keywords": [
@@ -157,11 +162,13 @@
         "오더",
         "부업"
       ],
-      "action": "묶어서"
+      "action": "묶어서",
+      "importance": "보통"
     },
     "메신저·메일": {
       "keywords": [],
-      "action": "그대로"
+      "action": "그대로",
+      "importance": "높음"
     },
     "소셜": {
       "keywords": [
@@ -172,7 +179,8 @@
         "게시물",
         "태그"
       ],
-      "action": "묶어서"
+      "action": "묶어서",
+      "importance": "보통"
     },
     "콘텐츠·게임": {
       "keywords": [
@@ -186,7 +194,8 @@
         "게임",
         "라이브"
       ],
-      "action": "묶어서"
+      "action": "묶어서",
+      "importance": "낮음"
     },
     "뉴스·포털": {
       "keywords": [
@@ -194,7 +203,8 @@
         "뉴스",
         "단독"
       ],
-      "action": "묶어서"
+      "action": "묶어서",
+      "importance": "낮음"
     },
     "공공·통신": {
       "keywords": [
@@ -208,7 +218,8 @@
         "정부",
         "요금"
       ],
-      "action": "그대로"
+      "action": "그대로",
+      "importance": "높음"
     },
     "폰·사진·건강": {
       "keywords": [
@@ -219,11 +230,13 @@
         "수면",
         "백업"
       ],
-      "action": "묶어서"
+      "action": "묶어서",
+      "importance": "낮음"
     },
     "기타": {
       "keywords": [],
-      "action": "묶어서"
+      "action": "묶어서",
+      "importance": "낮음"
     }
   },
   "android_category_fallback": {
@@ -365,5 +378,25 @@
     "com.google.android.apps.photos": "폰·사진·건강",
     "com.samsung.android.forest": "폰·사진·건강",
     "com.google.android.gms": "폰·사진·건강"
+  },
+  "importance": {
+    "levels": [
+      "높음",
+      "보통",
+      "낮음",
+      "광고"
+    ],
+    "colors": {
+      "높음": "#E53935",
+      "보통": "#1E88E5",
+      "낮음": "#43A047",
+      "광고": "#9E9E9E"
+    },
+    "emoji": {
+      "높음": "🔴",
+      "보통": "🔵",
+      "낮음": "🟢",
+      "광고": "⚪"
+    }
   }
 }

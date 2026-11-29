@@ -57,6 +57,15 @@ final class Store {
         prefs(c).edit().putBoolean(KEY_CATEGORIES, on).apply();
     }
 
+    /** 사용자가 바꾼 폴더 중요도 (없으면 빈 문자열) */
+    static String importance(Context c, String folder) {
+        return prefs(c).getString("imp_" + folder, "");
+    }
+
+    static void setImportance(Context c, String folder, String level) {
+        prefs(c).edit().putString("imp_" + folder, level).apply();
+    }
+
     static String keywordsRaw(Context c) {
         return prefs(c).getString(KEY_KEYWORDS, "");
     }

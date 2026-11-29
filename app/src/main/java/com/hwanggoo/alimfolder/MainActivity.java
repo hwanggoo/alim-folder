@@ -8,6 +8,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -173,6 +174,13 @@ public class MainActivity extends Activity
         chipScroll.addView(chipRow);
         root.addView(chipScroll);
 
+        TextView legend = new TextView(this);
+        legend.setText("🔴 높음  🔵 보통  🟢 낮음  ⚪ 광고 · 폴더 버튼을 길게 누르면 중요도 변경");
+        legend.setTextSize(12);
+        legend.setTextColor(Color.GRAY);
+        legend.setPadding(0, dp(4), 0, 0);
+        root.addView(legend);
+
         // 개수 + 모두 지우기
         LinearLayout countRow = new LinearLayout(this);
         countRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -264,7 +272,7 @@ public class MainActivity extends Activity
     private void reload() {
         List<Store.Item> all = Store.load(this);
         Map<String, Integer> counts = new LinkedHashMap<>();
-        for (String name : Rules.get(this).folderNames()) counts.put(name, 0);
+        for (String name : Rules.get(this).sortedFolders(this)) counts.put(name, 0);
         for (Store.Item it : all) {
             Integer n = counts.get(it.folder);
             counts.put(it.folder, n == null ? 1 : n + 1);
@@ -287,17 +295,53 @@ public class MainActivity extends Activity
     }
 
     private void addChip(String label, String folder) {
-        Button chip = new Button(this);
-        chip.setText(label);
-        chip.setAllCaps(false);
+        Rules rules = Rules.get(this);
+        int color = folder == null ? Color.rgb(0x42, 0x42, 0x42) : rules.color(this, folder);
         boolean on = folder == null ? selectedFolder == null : folder.equals(selectedFolder);
+
+        TextView chip = new TextView(this);
+        chip.setText(label);
+        chip.setTextSize(14);
         chip.setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-        chip.setAlpha(on ? 1f : 0.6f);
+        chip.setTextColor(on ? Color.WHITE : color);
+        chip.setPadding(dp(14), dp(8), dp(14), dp(8));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(18));
+        bg.setColor(on ? color : Color.TRANSPARENT);
+        bg.setStroke(dp(2), color);
+        chip.setBackground(bg);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, dp(6), dp(8), dp(2));
+        chip.setLayoutParams(lp);
+
         chip.setOnClickListener(v -> {
             selectedFolder = folder;
             reload();
         });
+        if (folder != null && !Rules.AD_FOLDER.equals(folder)) {
+            chip.setOnLongClickListener(v -> {
+                askImportance(folder);
+                return true;
+            });
+        }
         chipRow.addView(chip);
+    }
+
+    private void askImportance(String folder) {
+        Rules rules = Rules.get(this);
+        String[] levels = {"높음", "보통", "낮음"};
+        String[] labels = new String[levels.length];
+        for (int i = 0; i < levels.length; i++) labels[i] = rules.levelEmoji(levels[i]) + " " + levels[i];
+        new AlertDialog.Builder(this)
+                .setTitle(folder + " 폴더 중요도 (지금: " + rules.importance(this, folder) + ")")
+                .setItems(labels, (d, which) -> {
+                    Store.setImportance(this, folder, levels[which]);
+                    AdListenerService.refreshFolder(this);
+                    reload();
+                })
+                .setNegativeButton("취소", null)
+                .show();
     }
 
     private void showLog() {
@@ -346,8 +390,11 @@ public class MainActivity extends Activity
                 row.addView(body);
             }
             Store.Item it = items.get(pos);
+            Rules rules = Rules.get(MainActivity.this);
             String tag = it.ad ? "광고" + (it.category.isEmpty() || Rules.OTHER.equals(it.category) ? "" : "·" + it.category) : it.folder;
-            head.setText(it.app + " · " + tag + " · " + DateUtils.getRelativeTimeSpanString(it.time));
+            head.setText(rules.emoji(MainActivity.this, it.folder) + " " + tag + " · " + it.app
+                    + " · " + DateUtils.getRelativeTimeSpanString(it.time));
+            head.setTextColor(rules.color(MainActivity.this, it.folder));
             String b = it.title;
             if (!it.text.isEmpty()) b = b.isEmpty() ? it.text : b + "\n" + it.text;
             body.setText(b);

@@ -144,7 +144,8 @@ public class AdListenerService extends NotificationListenerService {
         if (nm == null) return;
         ensureChannel(c);
 
-        List<String> names = Rules.get(c).folderNames();
+        Rules rules = Rules.get(c);
+        List<String> names = rules.sortedFolders(c); // 중요도 높은 폴더부터
         Map<String, List<Store.Item>> byFolder = new LinkedHashMap<>();
         for (String name : names) byFolder.put(name, new ArrayList<>());
         for (Store.Item it : Store.load(c)) {
@@ -167,8 +168,9 @@ public class AdListenerService extends NotificationListenerService {
                 }
                 total += items.size();
                 latest = Math.max(latest, items.get(0).time);
-                summaryLines.add(folder + " " + items.size() + "개 · " + line(items.get(0)));
-                nm.notify(id, folderNotification(c, folder, items, id));
+                int order = summaryLines.size();
+                summaryLines.add(rules.emoji(c, folder) + " " + folder + " " + items.size() + "개 · " + line(items.get(0)));
+                nm.notify(id, folderNotification(c, folder, items, id, order));
             }
             if (total == 0) {
                 nm.cancel(SUMMARY_NOTIFICATION_ID);
@@ -182,6 +184,7 @@ public class AdListenerService extends NotificationListenerService {
                     .setContentText(summaryLines.get(0))
                     .setStyle(style)
                     .setContentIntent(openIntent(c, null, SUMMARY_NOTIFICATION_ID))
+                    .setColor(rules.color(c, firstFolder(byFolder)))
                     .setGroup(GROUP_KEY)
                     .setGroupSummary(true)
                     .setOnlyAlertOnce(true)
@@ -194,8 +197,16 @@ public class AdListenerService extends NotificationListenerService {
         }
     }
 
+    private static String firstFolder(Map<String, List<Store.Item>> byFolder) {
+        for (Map.Entry<String, List<Store.Item>> e : byFolder.entrySet()) {
+            if (!e.getValue().isEmpty()) return e.getKey();
+        }
+        return Rules.OTHER;
+    }
+
     private static Notification folderNotification(Context c, String folder,
-                                                   List<Store.Item> items, int id) {
+                                                   List<Store.Item> items, int id, int order) {
+        Rules rules = Rules.get(c);
         Notification.InboxStyle style = new Notification.InboxStyle();
         int shown = Math.min(PREVIEW_LINES, items.size());
         for (int i = 0; i < shown; i++) style.addLine(line(items.get(i)));
@@ -204,7 +215,10 @@ public class AdListenerService extends NotificationListenerService {
         String channel = Rules.AD_FOLDER.equals(folder) ? CHANNEL_ID : CATEGORY_CHANNEL_ID;
         return new Notification.Builder(c, channel)
                 .setSmallIcon(R.drawable.ic_folder)
-                .setContentTitle(folder + " 폴더 · " + items.size() + "개")
+                .setContentTitle(rules.emoji(c, folder) + " " + folder + " 폴더 · " + items.size() + "개")
+                .setSubText(rules.importance(c, folder) + (Rules.AD_FOLDER.equals(folder) ? "" : " 중요도"))
+                .setColor(rules.color(c, folder))
+                .setSortKey(String.format(java.util.Locale.ROOT, "%02d", order))
                 .setContentText(line(items.get(0)))
                 .setStyle(style)
                 .setContentIntent(openIntent(c, folder, id))

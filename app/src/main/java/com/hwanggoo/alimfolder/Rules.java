@@ -1,6 +1,7 @@
 package com.hwanggoo.alimfolder;
 
 import android.content.Context;
+import android.graphics.Color;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -61,12 +62,23 @@ final class Rules {
     private final Map<String, String> androidFallback = new HashMap<>();
     private final LinkedHashMap<String, List<String>> kakaoHint = new LinkedHashMap<>();
 
+    // 중요도: 높음 / 보통 / 낮음 / 광고
+    static final String[] LEVELS = {"높음", "보통", "낮음", "광고"};
+    private final Map<String, String> folderImportance = new HashMap<>();
+    private final Map<String, Integer> levelColor = new HashMap<>();
+    private final Map<String, String> levelEmoji = new HashMap<>();
+
     static synchronized Rules get(Context c) {
         if (instance == null) instance = new Rules(c.getApplicationContext());
         return instance;
     }
 
     private Rules(Context c) {
+        // 규칙 파일이 없어도 쓸 수 있는 기본 색
+        levelColor.put("높음", 0xFFE53935); levelEmoji.put("높음", "🔴");
+        levelColor.put("보통", 0xFF1E88E5); levelEmoji.put("보통", "🔵");
+        levelColor.put("낮음", 0xFF43A047); levelEmoji.put("낮음", "🟢");
+        levelColor.put("광고", 0xFF9E9E9E); levelEmoji.put("광고", "⚪");
         try {
             JSONObject root = new JSONObject(readAsset(c, "rules.json"));
 
@@ -97,6 +109,17 @@ final class Rules {
                 addAll(list, f.getJSONArray("keywords"));
                 folderKeywords.put(name, list);
                 folderActions.put(name, f.optString("action", BUNDLE));
+                folderImportance.put(name, f.optString("importance", "낮음"));
+            }
+
+            JSONObject imp = root.optJSONObject("importance");
+            if (imp != null) {
+                JSONObject colors = imp.optJSONObject("colors");
+                JSONObject emoji = imp.optJSONObject("emoji");
+                for (String lv : LEVELS) {
+                    if (colors != null && colors.has(lv)) levelColor.put(lv, Color.parseColor(colors.getString(lv)));
+                    if (emoji != null && emoji.has(lv)) levelEmoji.put(lv, emoji.getString(lv));
+                }
             }
 
             JSONObject fb = root.getJSONObject("android_category_fallback");
@@ -122,6 +145,49 @@ final class Rules {
         List<String> out = new ArrayList<>();
         out.add(AD_FOLDER);
         out.addAll(folderKeywords.keySet());
+        return out;
+    }
+
+    // ---------- 중요도·색 ----------
+
+    /** 폴더의 중요도. 사용자가 바꾼 값이 있으면 그 값. */
+    String importance(Context c, String folder) {
+        if (AD_FOLDER.equals(folder)) return "광고";
+        String custom = Store.importance(c, folder);
+        if (!custom.isEmpty()) return custom;
+        String lv = folderImportance.get(folder);
+        return lv == null ? "낮음" : lv;
+    }
+
+    int rank(Context c, String folder) {
+        String lv = importance(c, folder);
+        for (int i = 0; i < LEVELS.length; i++) if (LEVELS[i].equals(lv)) return i;
+        return LEVELS.length;
+    }
+
+    int color(Context c, String folder) {
+        Integer col = levelColor.get(importance(c, folder));
+        return col == null ? 0xFF9E9E9E : col;
+    }
+
+    String emoji(Context c, String folder) {
+        String e = levelEmoji.get(importance(c, folder));
+        return e == null ? "" : e;
+    }
+
+    String levelEmoji(String level) {
+        String e = levelEmoji.get(level);
+        return e == null ? "" : e;
+    }
+
+    /** 중요도 높은 순(같으면 기본 순서)으로 정렬한 폴더 목록 */
+    List<String> sortedFolders(Context c) {
+        List<String> names = folderNames();
+        List<String> out = new ArrayList<>(names);
+        out.sort((a, b) -> {
+            int d = rank(c, a) - rank(c, b);
+            return d != 0 ? d : names.indexOf(a) - names.indexOf(b);
+        });
         return out;
     }
 

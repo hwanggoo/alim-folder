@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 다크 모드 -->
-    <style name="AppTheme" parent="@android:style/Theme.Material" />
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/app_bg</item>
+        <item name="android:colorBackground">#1C1C1E</item>
+        <item name="android:statusBarColor">#1C1C1E</item>
+        <item name="android:navigationBarColor">#1C1C1E</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">#6EA8FF</item>
+        <item name="android:colorPrimary">#6EA8FF</item>
+        <item name="android:colorPrimaryDark">#1C1C1E</item>
+    </style>
 </resources>

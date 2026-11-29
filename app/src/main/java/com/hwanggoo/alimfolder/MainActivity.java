@@ -2,31 +2,29 @@ package com.hwanggoo.alimfolder;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.NotificationManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
-import android.text.SpannableString;
-import android.text.Spanned;
-import android.text.style.ForegroundColorSpan;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.service.notification.StatusBarNotification;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.format.DateUtils;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
-import android.widget.Button;
-import android.widget.EditText;
 import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -35,13 +33,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 메인 화면: 로고·설정 / 작동 상태 / 상시 알림 정리 / 폴더 버튼 / 알림 목록.
+ * 스위치·키워드·배터리 설정 등은 설정 화면(SettingsActivity)으로 옮김.
+ */
 public class MainActivity extends Activity
         implements SharedPreferences.OnSharedPreferenceChangeListener {
 
-    private int inkSoft;   // 보조 글자색 (라이트: 진회색, 다크: 밝은 회색)
-    private int neutral;   // '전체' 버튼 색
+    private Ui ui;
     private TextView statusView;
-    private Button permButton;
+    private TextView permButton;
     private TextView countView;
     private TextView emptyView;
     private LinearLayout chipRow;
@@ -52,9 +53,7 @@ public class MainActivity extends Activity
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        boolean night = Rules.isNight(this);
-        inkSoft = night ? Color.rgb(0xC7, 0xC7, 0xCC) : Color.rgb(0x3A, 0x3A, 0x3C);
-        neutral = night ? Color.rgb(0xAE, 0xAE, 0xB2) : Color.rgb(0x63, 0x63, 0x66);
+        ui = new Ui(this);
         setContentView(buildUi());
 
         if (Build.VERSION.SDK_INT >= 33
@@ -95,118 +94,71 @@ public class MainActivity extends Activity
 
     // ---------- UI ----------
 
-    private int dp(int v) {
-        return Math.round(v * getResources().getDisplayMetrics().density);
+    private int dp(float v) {
+        return ui.dp(v);
     }
 
     private View buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(16), dp(16), dp(8));
+        root.setPadding(dp(20), dp(12), dp(20), 0);
+        root.setBackgroundColor(ui.bg);
         root.setFitsSystemWindows(true);
 
-        TextView title = new TextView(this);
-        title.setText("📂 알림 폴더");
-        title.setTextSize(22);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        root.addView(title);
+        // 헤더: 로고 + 이름 + 설정
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(0, dp(8), 0, 0);
+        ImageView logo = new ImageView(this);
+        logo.setImageDrawable(ui.logo(40));
+        header.addView(logo, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        TextView name = ui.label("알림 폴더", 24, ui.text, true);
+        name.setPadding(dp(12), 0, 0, 0);
+        header.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        ImageView gear = new ImageView(this);
+        gear.setImageDrawable(ui.tinted(R.drawable.ic_settings, ui.text, 26));
+        gear.setPadding(dp(9), dp(9), dp(9), dp(9));
+        gear.setBackground(ui.round(ui.surface, 22));
+        gear.setContentDescription("설정");
+        gear.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
+        header.addView(gear, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        root.addView(header);
 
-        statusView = new TextView(this);
-        statusView.setPadding(0, dp(6), 0, dp(6));
+        statusView = ui.label("", 13, ui.good, true);
+        statusView.setPadding(dp(2), dp(8), 0, dp(12));
         root.addView(statusView);
 
-        permButton = new Button(this);
-        permButton.setText("알림 접근 권한 켜기");
+        permButton = ui.cardButton("알림 접근 권한 켜기");
+        permButton.setTextColor(Color.WHITE);
+        permButton.setBackground(ui.round(ui.accent, 16));
         permButton.setOnClickListener(v -> startActivity(
                 new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
-        root.addView(permButton);
+        root.addView(permButton, margins(0, 0, 0, 10));
 
-        Button battery = new Button(this);
-        battery.setText("배터리 최적화 예외 설정 (꺼짐 방지)");
-        battery.setOnClickListener(v -> {
-            try {
-                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
-            } catch (Exception e) {
-                Toast.makeText(this, "설정 화면을 열 수 없어요", Toast.LENGTH_SHORT).show();
-            }
-        });
-        root.addView(battery);
-
-        Button ongoing = new Button(this);
-        ongoing.setText("상시 알림 정리 (걸음 수 등)");
+        TextView ongoing = ui.cardButton("상시 알림 정리 (걸음 수 등)");
         ongoing.setOnClickListener(v -> showOngoing());
         root.addView(ongoing);
 
-        Switch enabled = new Switch(this);
-        enabled.setText("광고 알림을 광고 폴더에 모으기");
-        enabled.setChecked(Store.isEnabled(this));
-        enabled.setPadding(0, dp(8), 0, dp(8));
-        enabled.setOnCheckedChangeListener((b, on) -> Store.setEnabled(this, on));
-        root.addView(enabled);
-
-        Switch categories = new Switch(this);
-        categories.setText("광고 아닌 알림도 카테고리 폴더로 묶기 (금융·쇼핑 등)");
-        categories.setChecked(Store.isCategoryEnabled(this));
-        categories.setPadding(0, dp(4), 0, dp(8));
-        categories.setOnCheckedChangeListener((b, on) -> {
-            Store.setCategoryEnabled(this, on);
-            Toast.makeText(this, on ? "새로 오는 알림부터 카테고리별로 묶어요" : "카테고리 묶기를 껐어요",
-                    Toast.LENGTH_SHORT).show();
-        });
-        root.addView(categories);
-
-        Button logButton = new Button(this);
-        logButton.setText("최근 알림 분류 기록 보기");
-        logButton.setOnClickListener(v -> showLog());
-        root.addView(logButton);
-
-        // 추가 키워드
-        LinearLayout kwRow = new LinearLayout(this);
-        kwRow.setOrientation(LinearLayout.HORIZONTAL);
-        kwRow.setGravity(Gravity.CENTER_VERTICAL);
-        EditText kw = new EditText(this);
-        kw.setHint("추가 키워드 (쉼표로 구분) 예: 올영세일, 포인트 받기");
-        kw.setTextSize(14);
-        kw.setSingleLine(true);
-        kw.setText(Store.keywordsRaw(this));
-        kwRow.addView(kw, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Button kwSave = new Button(this);
-        kwSave.setText("저장");
-        kwSave.setOnClickListener(v -> {
-            Store.setKeywords(this, kw.getText().toString());
-            Toast.makeText(this, "키워드 저장됨 (새로 오는 알림부터 적용)", Toast.LENGTH_SHORT).show();
-        });
-        kwRow.addView(kwSave);
-        root.addView(kwRow);
-
-        // 폴더 선택 버튼 줄
+        // 폴더 버튼 줄
         HorizontalScrollView chipScroll = new HorizontalScrollView(this);
         chipScroll.setHorizontalScrollBarEnabled(false);
+        chipScroll.setClipToPadding(false);
         chipRow = new LinearLayout(this);
         chipRow.setOrientation(LinearLayout.HORIZONTAL);
         chipScroll.addView(chipRow);
-        root.addView(chipScroll);
-
-        TextView legend = new TextView(this);
-        legend.setText("🟠 높음  🔵 보통  🟢 낮음  ⚪ 광고 · 폴더 버튼을 길게 누르면 중요도 변경");
-        legend.setTextSize(12);
-        legend.setTextColor(Color.GRAY);
-        legend.setPadding(0, dp(4), 0, 0);
-        root.addView(legend);
+        root.addView(chipScroll, margins(0, 14, 0, 0));
 
         // 개수 + 모두 지우기
         LinearLayout countRow = new LinearLayout(this);
         countRow.setOrientation(LinearLayout.HORIZONTAL);
         countRow.setGravity(Gravity.CENTER_VERTICAL);
-        countRow.setPadding(0, dp(8), 0, dp(4));
-        countView = new TextView(this);
-        countView.setTextSize(16);
-        countView.setTypeface(Typeface.DEFAULT_BOLD);
+        countRow.setPadding(0, dp(14), 0, dp(2));
+        countView = ui.label("", 17, ui.text, true);
         countRow.addView(countView, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        Button clear = new Button(this);
-        clear.setText("모두 지우기");
+        TextView clear = ui.label("모두 지우기", 15, ui.accent, true);
+        clear.setPadding(dp(10), dp(8), dp(4), dp(8));
         clear.setOnClickListener(v -> new AlertDialog.Builder(this)
                 .setMessage(selectedFolder == null
                         ? "모든 폴더의 알림을 지울까요?"
@@ -227,20 +179,20 @@ public class MainActivity extends Activity
         countRow.addView(clear);
         root.addView(countRow);
 
-        TextView hint = new TextView(this);
-        hint.setText("누르면 원래 앱 열기 · 길게 누르면 삭제");
-        hint.setTextSize(12);
-        hint.setTextColor(Color.GRAY);
+        TextView hint = ui.label("누르면 원래 앱 열기 · 길게 누르면 삭제", 12, ui.sub, false);
+        hint.setPadding(0, 0, 0, dp(6));
         root.addView(hint);
 
-        emptyView = new TextView(this);
-        emptyView.setText("아직 모인 알림이 없어요");
+        emptyView = ui.label("아직 모인 알림이 없어요", 15, ui.sub, false);
         emptyView.setGravity(Gravity.CENTER);
-        emptyView.setPadding(0, dp(32), 0, dp(32));
-        emptyView.setTextColor(Color.GRAY);
+        emptyView.setPadding(0, dp(40), 0, dp(40));
         root.addView(emptyView);
 
         ListView list = new ListView(this);
+        list.setDivider(null);
+        list.setSelector(android.R.color.transparent);
+        list.setClipToPadding(false);
+        list.setPadding(0, 0, 0, dp(16));
         adapter = new ItemAdapter();
         list.setAdapter(adapter);
         list.setOnItemClickListener((p, v, pos, id) ->
@@ -257,30 +209,37 @@ public class MainActivity extends Activity
         return root;
     }
 
+    private LinearLayout.LayoutParams margins(int l, int t, int r, int b) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(dp(l), dp(t), dp(r), dp(b));
+        return lp;
+    }
+
     private void refreshStatus() {
-        boolean listener = isListenerEnabled();
+        boolean listener = listenerEnabled(this);
         boolean post = Build.VERSION.SDK_INT < 33
                 || checkSelfPermission("android.permission.POST_NOTIFICATIONS")
                 == PackageManager.PERMISSION_GRANTED;
         if (listener && post) {
-            statusView.setText("✅ 작동 중");
-            statusView.setTextColor(Color.rgb(0x2E, 0x7D, 0x32));
+            statusView.setText(Store.isEnabled(this) ? "✓ 작동 중" : "일시 정지됨 · 설정에서 켜기");
+            statusView.setTextColor(Store.isEnabled(this) ? ui.good : ui.sub);
             permButton.setVisibility(View.GONE);
         } else if (!listener) {
-            statusView.setText("⚠️ 알림 접근 권한이 꺼져 있어요. 아래 버튼 → '알림 폴더' 켜기");
-            statusView.setTextColor(Color.rgb(0xC6, 0x28, 0x28));
+            statusView.setText("알림 접근 권한이 꺼져 있어요 → '알림 폴더' 켜기");
+            statusView.setTextColor(ui.bad);
             permButton.setVisibility(View.VISIBLE);
         } else {
-            statusView.setText("⚠️ 알림 표시 권한이 없어 폴더 알림이 안 보여요 (설정 → 앱 → 알림 폴더 → 알림)");
-            statusView.setTextColor(Color.rgb(0xC6, 0x28, 0x28));
+            statusView.setText("알림 표시 권한이 없어 폴더 알림이 안 보여요 (설정 → 앱 → 알림 폴더 → 알림)");
+            statusView.setTextColor(ui.bad);
             permButton.setVisibility(View.GONE);
         }
     }
 
-    private boolean isListenerEnabled() {
-        String flat = Settings.Secure.getString(getContentResolver(),
+    static boolean listenerEnabled(Context c) {
+        String flat = Settings.Secure.getString(c.getContentResolver(),
                 "enabled_notification_listeners");
-        return flat != null && flat.contains(getPackageName());
+        return flat != null && flat.contains(c.getPackageName());
     }
 
     private void reload() {
@@ -298,7 +257,7 @@ public class MainActivity extends Activity
             if (selectedFolder == null || selectedFolder.equals(it.folder)) items.add(it);
         }
         adapter.notifyDataSetChanged();
-        countView.setText((selectedFolder == null ? "전체" : selectedFolder + " 폴더") + " " + items.size() + "개");
+        countView.setText((selectedFolder == null ? "전체" : selectedFolder) + " " + items.size() + "개");
         emptyView.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
 
         chipRow.removeAllViews();
@@ -310,30 +269,27 @@ public class MainActivity extends Activity
 
     private void addChip(String label, String folder) {
         Rules rules = Rules.get(this);
-        // 같은 색 계열: 선택 = 진한 배경 + 흰 글자, 미선택 = 옅은 배경 + 진한 글자
-        int deep = folder == null ? neutral : rules.color(this, folder);
-        int light = folder == null ? Rules.withAlpha(neutral, Rules.isNight(this) ? 0.18f : 0.12f) : rules.tint(this, folder);
+        // 같은 색 계열: 선택 = 진한 배경 + 흰 글자, 미선택 = 같은 색에 투명도를 준 배경 + 진한 글자
+        int deep = folder == null ? ui.sub : rules.color(this, folder);
+        int light = folder == null ? Rules.withAlpha(ui.sub, ui.night ? 0.18f : 0.12f) : rules.tint(this, folder);
         boolean on = folder == null ? selectedFolder == null : folder.equals(selectedFolder);
-        int fg = on ? (Rules.isNight(this) ? Color.rgb(0x1C, 0x1C, 0x1E) : Color.WHITE) : deep;
+        int fg = on ? (ui.night ? ui.bg : Color.WHITE) : deep;
 
         TextView chip = new TextView(this);
         chip.setText(label);
         chip.setTextSize(14);
         chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         chip.setTextColor(fg);
-        chip.setPadding(dp(14), dp(8), dp(14), dp(8));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(18));
-        bg.setColor(on ? deep : light);
-        chip.setBackground(bg);
+        chip.setPadding(dp(14), dp(9), dp(14), dp(9));
+        chip.setBackground(ui.round(on ? deep : light, 20));
         if (folder != null) {
-            chip.setCompoundDrawables(tinted(Rules.icon(folder), fg, 18), null, null, null);
+            chip.setCompoundDrawables(ui.tinted(Rules.icon(folder), fg, 18), null, null, null);
             chip.setCompoundDrawablePadding(dp(6));
         }
         chip.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, dp(6), dp(8), dp(2));
+        lp.setMargins(0, 0, dp(8), 0);
         chip.setLayoutParams(lp);
 
         chip.setOnClickListener(v -> {
@@ -349,28 +305,6 @@ public class MainActivity extends Activity
         chipRow.addView(chip);
     }
 
-    /** 옅은 배경의 둥근 타일 위에 같은 계열 진한 선 아이콘. */
-    private Drawable tile(int res, int deep, int light, int sizeDp, int iconDp) {
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(sizeDp) * 0.3f);
-        bg.setColor(light);
-        Drawable icon = getDrawable(res).mutate();
-        icon.setTint(deep);
-        android.graphics.drawable.LayerDrawable ld =
-                new android.graphics.drawable.LayerDrawable(new Drawable[]{bg, icon});
-        int inset = dp((sizeDp - iconDp) / 2);
-        ld.setLayerInset(1, inset, inset, inset, inset);
-        ld.setBounds(0, 0, dp(sizeDp), dp(sizeDp));
-        return ld;
-    }
-
-    private Drawable tinted(int res, int color, int sizeDp) {
-        Drawable d = getDrawable(res).mutate();
-        d.setTint(color);
-        d.setBounds(0, 0, dp(sizeDp), dp(sizeDp));
-        return d;
-    }
-
     /**
      * 걸음 수·실행 중 표시 같은 상시 알림은 안드로이드가 다른 앱이 지우는 걸 막아둠.
      * 대신 목록을 보여주고, 누르면 그 알림 종류의 설정 화면으로 바로 보내 끌 수 있게 한다.
@@ -380,7 +314,7 @@ public class MainActivity extends Activity
             Toast.makeText(this, "알림 접근 권한을 먼저 켜주세요", Toast.LENGTH_SHORT).show();
             return;
         }
-        List<android.service.notification.StatusBarNotification> list = AdListenerService.ongoing(this);
+        List<StatusBarNotification> list = AdListenerService.ongoing(this);
         if (list.isEmpty()) {
             new AlertDialog.Builder(this).setMessage("지금 떠 있는 상시 알림이 없어요").setPositiveButton("확인", null).show();
             return;
@@ -400,7 +334,7 @@ public class MainActivity extends Activity
         Toast.makeText(this, "누르면 그 알림 설정으로 이동해요. 거기서 끄면 사라져요", Toast.LENGTH_LONG).show();
     }
 
-    private void openChannelSettings(android.service.notification.StatusBarNotification sbn) {
+    private void openChannelSettings(StatusBarNotification sbn) {
         String pkg = sbn.getPackageName();
         String ch = sbn.getNotification().getChannelId();
         try {
@@ -435,25 +369,7 @@ public class MainActivity extends Activity
                 .show();
     }
 
-    private void showLog() {
-        List<String> log = Store.loadLog(this);
-        StringBuilder sb = new StringBuilder();
-        if (log.isEmpty()) sb.append("아직 기록이 없어요. 알림이 오면 여기에 분류 결과가 쌓여요.");
-        for (String l : log) sb.append(l).append("\n\n");
-        TextView tv = new TextView(this);
-        tv.setText(sb.toString());
-        tv.setTextIsSelectable(true);
-        tv.setTextSize(13);
-        tv.setPadding(dp(20), dp(12), dp(20), dp(12));
-        android.widget.ScrollView sv = new android.widget.ScrollView(this);
-        sv.addView(tv);
-        new AlertDialog.Builder(this)
-                .setTitle("최근 알림 분류 기록")
-                .setView(sv)
-                .setPositiveButton("닫기", null)
-                .show();
-    }
-
+    /** 목록 한 줄: [옅은 타일 아이콘] 폴더 · 앱 · 시간 / 제목·내용 */
     private class ItemAdapter extends BaseAdapter {
         @Override public int getCount() { return items.size(); }
         @Override public Object getItem(int i) { return items.get(i); }
@@ -462,23 +378,33 @@ public class MainActivity extends Activity
         @Override
         public View getView(int pos, View convert, ViewGroup parent) {
             LinearLayout row;
+            ImageView icon;
             TextView head, body;
             if (convert instanceof LinearLayout) {
                 row = (LinearLayout) convert;
-                head = (TextView) row.getChildAt(0);
-                body = (TextView) row.getChildAt(1);
+                icon = (ImageView) row.getChildAt(0);
+                LinearLayout col = (LinearLayout) row.getChildAt(1);
+                head = (TextView) col.getChildAt(0);
+                body = (TextView) col.getChildAt(1);
             } else {
                 row = new LinearLayout(MainActivity.this);
-                row.setOrientation(LinearLayout.VERTICAL);
-                row.setPadding(dp(4), dp(10), dp(4), dp(10));
-                head = new TextView(MainActivity.this);
-                head.setTextSize(12);
-                head.setTextColor(Color.GRAY);
-                body = new TextView(MainActivity.this);
-                body.setTextSize(15);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(0, dp(10), 0, dp(10));
+                icon = new ImageView(MainActivity.this);
+                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(44), dp(44));
+                ilp.setMargins(0, 0, dp(14), 0);
+                ilp.gravity = Gravity.TOP;
+                row.addView(icon, ilp);
+                LinearLayout col = new LinearLayout(MainActivity.this);
+                col.setOrientation(LinearLayout.VERTICAL);
+                head = ui.label("", 12, ui.sub, false);
+                body = ui.label("", 15, ui.text, false);
                 body.setMaxLines(3);
-                row.addView(head);
-                row.addView(body);
+                body.setPadding(0, dp(2), 0, 0);
+                col.addView(head);
+                col.addView(body);
+                row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             }
             Store.Item it = items.get(pos);
             Rules rules = Rules.get(MainActivity.this);
@@ -486,15 +412,12 @@ public class MainActivity extends Activity
             String tone = it.ad ? Rules.AD_FOLDER : it.folder;
             int deep = rules.color(MainActivity.this, tone);
             int light = rules.tint(MainActivity.this, tone);
-            SpannableString line = new SpannableString(tag + "  ·  " + it.app + " · "
+            icon.setImageDrawable(ui.tile(Rules.icon(tone), deep, light, 44, 26));
+            SpannableString line = new SpannableString(tag + " · " + it.app + " · "
                     + DateUtils.getRelativeTimeSpanString(it.time));
             line.setSpan(new ForegroundColorSpan(deep), 0, tag.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            line.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), 0, tag.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            line.setSpan(new StyleSpan(Typeface.BOLD), 0, tag.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             head.setText(line);
-            head.setTextColor(inkSoft);
-            head.setCompoundDrawables(tile(Rules.icon(tone), deep, light, 26, 16), null, null, null);
-            head.setCompoundDrawablePadding(dp(8));
-            head.setGravity(Gravity.CENTER_VERTICAL);
             String b = it.title;
             if (!it.text.isEmpty()) b = b.isEmpty() ? it.text : b + "\n" + it.text;
             body.setText(b);

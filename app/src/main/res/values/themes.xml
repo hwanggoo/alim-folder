@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="AppTheme" parent="@android:style/Theme.Material.Light" />
+    <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/app_bg</item>
+        <item name="android:colorBackground">#FAFAFB</item>
+        <item name="android:statusBarColor">#FAFAFB</item>
+        <item name="android:navigationBarColor">#FAFAFB</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">#2F6FD6</item>
+        <item name="android:colorPrimary">#2F6FD6</item>
+        <item name="android:colorPrimaryDark">#FAFAFB</item>
+    </style>
 </resources>

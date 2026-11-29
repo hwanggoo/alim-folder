@@ -70,6 +70,7 @@ final class Rules {
     private float tintLight = 0.12f, tintDark = 0.18f;                  // 배경 = 선 색 + 투명도
     private final java.util.Set<String> keepCategories = new java.util.HashSet<>();
     private final java.util.Set<String> keepApps = new java.util.HashSet<>();
+    private final List<String> keepKeywords = new ArrayList<>();
     private final Map<String, String> levelEmoji = new HashMap<>();
 
     // 카테고리 아이콘 (흰색 실루엣, 알림 아이콘·버튼에 색을 입혀 사용)
@@ -163,6 +164,8 @@ final class Rules {
                 if (kc != null) for (int i = 0; i < kc.length(); i++) keepCategories.add(kc.getString(i));
                 JSONArray ka = keep.optJSONArray("apps");
                 if (ka != null) for (int i = 0; i < ka.length(); i++) keepApps.add(ka.getString(i));
+                JSONArray kk = keep.optJSONArray("keywords");
+                if (kk != null) for (int i = 0; i < kk.length(); i++) keepKeywords.add(kk.getString(i));
             }
 
             JSONObject fb = root.getJSONObject("android_category_fallback");
@@ -232,7 +235,14 @@ final class Rules {
 
     /** 알람·통화·시스템처럼 버튼이 중요한 알림은 폴더로 옮기지 않는다. */
     boolean keep(String pkg, String androidCat) {
-        return keepApps.contains(pkg) || (androidCat != null && keepCategories.contains(androidCat));
+        return keep(pkg, androidCat, null);
+    }
+
+    /** 알람·통화·다운로드·스크린샷처럼 버튼이 중요한 알림은 폴더로 옮기지 않는다. */
+    boolean keep(String pkg, String androidCat, String text) {
+        if (keepApps.contains(pkg) || (androidCat != null && keepCategories.contains(androidCat))) return true;
+        if (text != null) for (String k : keepKeywords) if (text.contains(k)) return true;
+        return false;
     }
 
     String emoji(Context c, String folder) {

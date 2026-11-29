@@ -410,7 +410,7 @@
     }
   },
   "keep": {
-    "_설명": "폴더로 옮기지 않고 그대로 두는 알림 (버튼이 있는 알람·통화·시스템 알림)",
+    "_설명": "폴더로 옮기지 않고 그대로 두는 알림 (버튼이 중요한 알람·통화·다운로드·스크린샷·AI 답변 등)",
     "android_categories": [
       "alarm",
       "call",
@@ -439,7 +439,28 @@
       "com.google.android.dialer",
       "com.samsung.android.app.reminder",
       "com.samsung.android.calendar",
-      "com.google.android.calendar"
+      "com.google.android.calendar",
+      "com.samsung.android.app.smartcapture",
+      "com.android.providers.downloads",
+      "com.google.android.providers.downloads",
+      "com.sec.android.app.screenrecorder",
+      "com.samsung.android.app.screenrecorder",
+      "com.anthropic.claude",
+      "com.openai.chatgpt",
+      "com.google.android.apps.bard",
+      "com.microsoft.copilot",
+      "ai.perplexity.app.android"
+    ],
+    "keywords": [
+      "다운로드 완료",
+      "다운로드가 완료",
+      "다운로드 중",
+      "스크린샷 저장",
+      "스크린샷을",
+      "화면 녹화",
+      "녹화 저장",
+      "파일 저장됨",
+      "업로드 완료"
     ]
   }
 }

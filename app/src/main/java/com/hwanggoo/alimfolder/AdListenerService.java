@@ -150,9 +150,9 @@ public class AdListenerService extends NotificationListenerService {
 
         String pkg = sbn.getPackageName();
         String app = appLabel(this, pkg);
-        if (Rules.get(this).keep(pkg, n.category)) {
+        if (Rules.get(this).keep(pkg, n.category, all)) {
             Store.log(this, app + " (" + pkg + ")\n" + (title.isEmpty() ? text : title)
-                    + "\n→ 그대로  [알람·통화·시스템 알림]");
+                    + "\n→ 그대로  [알람·통화·다운로드 등 버튼이 중요한 알림]");
             return;
         }
         Rules.Result r = Rules.get(this).classify(pkg, title, all, n.category, messaging, Store.keywords(this));

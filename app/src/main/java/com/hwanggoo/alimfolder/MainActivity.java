@@ -302,22 +302,24 @@ public class MainActivity extends Activity
 
     private void addChip(String label, String folder) {
         Rules rules = Rules.get(this);
-        int color = folder == null ? Color.rgb(0xE5, 0xE5, 0xEA) : rules.color(this, folder);
+        // 같은 색 계열: 선택 = 진한 배경 + 흰 글자, 미선택 = 옅은 배경 + 진한 글자
+        int deep = folder == null ? INK_SOFT : rules.color(this, folder);
+        int light = folder == null ? Color.rgb(0xEE, 0xEE, 0xF1) : rules.tint(this, folder);
         boolean on = folder == null ? selectedFolder == null : folder.equals(selectedFolder);
+        int fg = on ? Color.WHITE : deep;
 
         TextView chip = new TextView(this);
         chip.setText(label);
         chip.setTextSize(14);
-        chip.setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-        chip.setTextColor(on ? INK : INK_SOFT);
+        chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        chip.setTextColor(fg);
         chip.setPadding(dp(14), dp(8), dp(14), dp(8));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(18));
-        // 파스텔: 선택된 버튼은 파스텔 색, 나머지는 더 옅게
-        bg.setColor(on ? color : (color & 0x00FFFFFF) | 0x59000000);
+        bg.setColor(on ? deep : light);
         chip.setBackground(bg);
         if (folder != null) {
-            chip.setCompoundDrawables(tinted(Rules.icon(folder), INK, 18), null, null, null);
+            chip.setCompoundDrawables(tinted(Rules.icon(folder), fg, 18), null, null, null);
             chip.setCompoundDrawablePadding(dp(6));
         }
         chip.setGravity(Gravity.CENTER_VERTICAL);
@@ -337,6 +339,21 @@ public class MainActivity extends Activity
             });
         }
         chipRow.addView(chip);
+    }
+
+    /** 옅은 배경의 둥근 타일 위에 같은 계열 진한 선 아이콘. */
+    private Drawable tile(int res, int deep, int light, int sizeDp, int iconDp) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(sizeDp) * 0.3f);
+        bg.setColor(light);
+        Drawable icon = getDrawable(res).mutate();
+        icon.setTint(deep);
+        android.graphics.drawable.LayerDrawable ld =
+                new android.graphics.drawable.LayerDrawable(new Drawable[]{bg, icon});
+        int inset = dp((sizeDp - iconDp) / 2);
+        ld.setLayerInset(1, inset, inset, inset, inset);
+        ld.setBounds(0, 0, dp(sizeDp), dp(sizeDp));
+        return ld;
     }
 
     private Drawable tinted(int res, int color, int sizeDp) {
@@ -410,14 +427,17 @@ public class MainActivity extends Activity
             Store.Item it = items.get(pos);
             Rules rules = Rules.get(MainActivity.this);
             String tag = it.ad ? "광고" + (it.category.isEmpty() || Rules.OTHER.equals(it.category) ? "" : "·" + it.category) : it.folder;
-            int col = rules.color(MainActivity.this, it.folder);
-            SpannableString line = new SpannableString("● " + tag + " · " + it.app + " · "
+            String tone = it.ad ? Rules.AD_FOLDER : it.folder;
+            int deep = rules.color(MainActivity.this, tone);
+            int light = rules.tint(MainActivity.this, tone);
+            SpannableString line = new SpannableString(tag + "  ·  " + it.app + " · "
                     + DateUtils.getRelativeTimeSpanString(it.time));
-            line.setSpan(new ForegroundColorSpan(col), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            line.setSpan(new ForegroundColorSpan(deep), 0, tag.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            line.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), 0, tag.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             head.setText(line);
             head.setTextColor(INK_SOFT);
-            head.setCompoundDrawables(tinted(Rules.icon(it.ad ? Rules.AD_FOLDER : it.folder), INK, 16), null, null, null);
-            head.setCompoundDrawablePadding(dp(6));
+            head.setCompoundDrawables(tile(Rules.icon(tone), deep, light, 26, 16), null, null, null);
+            head.setCompoundDrawablePadding(dp(8));
             head.setGravity(Gravity.CENTER_VERTICAL);
             String b = it.title;
             if (!it.text.isEmpty()) b = b.isEmpty() ? it.text : b + "\n" + it.text;

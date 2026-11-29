@@ -48,7 +48,6 @@ public class AdListenerService extends NotificationListenerService {
     private static final int ID_CHILD = 2;     // 묶음 안 알림 (tag = 항목 id)
     private static final int CHILD_LIMIT = 8;  // 폴더당 알림창에 펼쳐 보일 개수
     private static final int TOTAL_LIMIT = 40; // 안드로이드는 앱당 알림 수를 제한함 (약 50개)
-    private static final int ICON_INK = 0xFF3A3A3C;   // 알림 아이콘 선 색 (어두운 회색, 다크모드에선 시스템이 대비 조정)
 
     // 원래 알림을 눌렀을 때 열리던 화면 (앱이 살아있는 동안만 보관)
     private static final Map<String, PendingIntent> INTENTS = new HashMap<>();
@@ -223,7 +222,7 @@ public class AdListenerService extends NotificationListenerService {
 
         return new Notification.Builder(c, channelFor(folder))
                 .setSmallIcon(Rules.icon(folder))
-                .setColor(ICON_INK)
+                .setColor(rules.color(c, folder))
                 .setContentTitle(rules.emoji(c, folder) + " " + folder + " · " + items.size() + "개")
                 .setContentText(line(items.get(0)))
                 .setSubText(folder)
@@ -245,7 +244,7 @@ public class AdListenerService extends NotificationListenerService {
         Rules rules = Rules.get(c);
         Notification.Builder b = new Notification.Builder(c, channelFor(folder))
                 .setSmallIcon(Rules.icon(folder))
-                .setColor(ICON_INK)
+                .setColor(rules.color(c, folder))
                 .setContentTitle(it.title.isEmpty() ? it.app : it.app + " · " + it.title)
                 .setContentText(it.text)
                 .setStyle(new Notification.BigTextStyle().bigText(it.text))

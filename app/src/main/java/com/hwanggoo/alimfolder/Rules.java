@@ -65,7 +65,8 @@ final class Rules {
     // 중요도: 높음 / 보통 / 낮음 / 광고
     static final String[] LEVELS = {"높음", "보통", "낮음", "광고"};
     private final Map<String, String> folderImportance = new HashMap<>();
-    private final Map<String, Integer> levelColor = new HashMap<>();
+    private final Map<String, Integer> levelColor = new HashMap<>();   // 진한 선·글자 색
+    private final Map<String, Integer> levelTint = new HashMap<>();    // 같은 계열의 옅은 배경색
     private final Map<String, String> levelEmoji = new HashMap<>();
 
     // 카테고리 아이콘 (흰색 실루엣, 알림 아이콘·버튼에 색을 입혀 사용)
@@ -99,10 +100,10 @@ final class Rules {
 
     private Rules(Context c) {
         // 규칙 파일이 없어도 쓸 수 있는 기본 색
-        levelColor.put("높음", 0xFFFFA94D); levelEmoji.put("높음", "🟠");
-        levelColor.put("보통", 0xFF74B3FF); levelEmoji.put("보통", "🔵");
-        levelColor.put("낮음", 0xFF7ED69A); levelEmoji.put("낮음", "🟢");
-        levelColor.put("광고", 0xFFB8B8BE); levelEmoji.put("광고", "⚪");
+        levelColor.put("높음", 0xFFC8681C); levelTint.put("높음", 0xFFFFF0E1); levelEmoji.put("높음", "🟠");
+        levelColor.put("보통", 0xFF2F6FD6); levelTint.put("보통", 0xFFE7F0FF); levelEmoji.put("보통", "🔵");
+        levelColor.put("낮음", 0xFF2E9457); levelTint.put("낮음", 0xFFE4F5EA); levelEmoji.put("낮음", "🟢");
+        levelColor.put("광고", 0xFF707078); levelTint.put("광고", 0xFFEEEEF1); levelEmoji.put("광고", "⚪");
         try {
             JSONObject root = new JSONObject(readAsset(c, "rules.json"));
 
@@ -140,8 +141,10 @@ final class Rules {
             if (imp != null) {
                 JSONObject colors = imp.optJSONObject("colors");
                 JSONObject emoji = imp.optJSONObject("emoji");
+                JSONObject tints = imp.optJSONObject("tints");
                 for (String lv : LEVELS) {
                     if (colors != null && colors.has(lv)) levelColor.put(lv, Color.parseColor(colors.getString(lv)));
+                    if (tints != null && tints.has(lv)) levelTint.put(lv, Color.parseColor(tints.getString(lv)));
                     if (emoji != null && emoji.has(lv)) levelEmoji.put(lv, emoji.getString(lv));
                 }
             }
@@ -191,7 +194,13 @@ final class Rules {
 
     int color(Context c, String folder) {
         Integer col = levelColor.get(importance(c, folder));
-        return col == null ? 0xFFB8B8BE : col;
+        return col == null ? 0xFF707078 : col;
+    }
+
+    /** 같은 계열의 옅은 배경색 (아이콘 타일·버튼 배경). */
+    int tint(Context c, String folder) {
+        Integer col = levelTint.get(importance(c, folder));
+        return col == null ? 0xFFEEEEF1 : col;
     }
 
     String emoji(Context c, String folder) {

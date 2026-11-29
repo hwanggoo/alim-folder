@@ -77,7 +77,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 DRAW = ROOT / 'app/src/main/res/drawable'
 
 
-def vector(paths, size=24, group='', color='#FFFFFFFF', width=1.8, extra=''):
+def vector(paths, size=24, group='', color='#FFFFFFFF', width=1.6, extra=''):
     body = ''
     for d in paths:
         body += f"""
@@ -101,29 +101,56 @@ def vector(paths, size=24, group='', color='#FFFFFFFF', width=1.8, extra=''):
 """
 
 
+# 중요도별 톤: (옅은 배경, 진한 선) — 같은 색 계열로 맞춤
+TONES = {
+    '높음': ('#FFF0E1', '#C8681C'),
+    '보통': ('#E7F0FF', '#2F6FD6'),
+    '낮음': ('#E4F5EA', '#2E9457'),
+    '광고': ('#EEEEF1', '#707078'),
+}
+LEVEL = {'광고': '광고', '금융': '높음', '부동산': '높음', '결제·쇼핑': '보통', '배달·생활': '보통', '교통·이동': '보통',
+         '구인·부업': '보통', '메신저·메일': '높음', '소셜': '보통', '콘텐츠·게임': '낮음', '뉴스·포털': '낮음',
+         '공공·통신': '높음', '폰·사진·건강': '낮음', '기타': '낮음', '알림 폴더': '보통'}
+
 if __name__ == '__main__':
     for name, (_, paths) in ICONS.items():
         (DRAW / f'{name}.xml').write_text(vector(paths), encoding='utf-8')
-    # 런처 아이콘: 파스텔 파랑 배경 + 검은 선 폴더 + 주황 점
+    # 런처 아이콘: 옅은 파랑 배경 + 진한 파랑 선 폴더 + 주황 점
     dot = f"""
     <path
-        android:fillColor="#FFFFA94D"
-        android:pathData="{circle(19.2, 6.4, 2.6)}" />"""
+        android:fillColor="#FFE08A3C"
+        android:pathData="{circle(19.2, 6.4, 2.4)}" />"""
     (DRAW / 'ic_launcher_fg.xml').write_text(vector([FOLDER], 108,
         'android:scaleX="2.25"\n        android:scaleY="2.25"\n        android:translateX="27"\n        android:translateY="27"',
-        color='#FF1C1C1E', width=1.6, extra=dot), encoding='utf-8')
+        color='#FF2F6FD6', width=1.5, extra=dot), encoding='utf-8')
 
-    bgs = ['#B8B8BE', '#FFA94D', '#FFA94D', '#74B3FF', '#74B3FF', '#74B3FF', '#74B3FF',
-           '#FFA94D', '#74B3FF', '#7ED69A', '#7ED69A', '#FFA94D', '#7ED69A', '#7ED69A', '#74B3FF']
-    def svg(paths):
-        return ''.join(f'<path fill="none" stroke="#1C1C1E" stroke-width="1.8" stroke-linecap="round" '
+    def svg(paths, col, w=1.6):
+        return ''.join(f'<path fill="none" stroke="{col}" stroke-width="{w}" stroke-linecap="round" '
                        f'stroke-linejoin="round" d="{d}"/>' for d in paths)
-    cells = ''.join(
-        f'<div class="c"><div class="t" style="background:{bg}"><svg viewBox="0 0 24 24" width="84" height="84">{svg(p)}</svg></div><div>{f}</div></div>'
-        for (_, (f, p)), bg in zip(ICONS.items(), bgs))
+    cells = ''
+    for _, (f, p) in ICONS.items():
+        bg, ink = TONES[LEVEL[f]]
+        cells += f'<div class="c"><div class="t" style="background:{bg}"><svg viewBox="0 0 24 24" width="64" height="64">{svg(p, ink)}</svg></div><div>{f}</div></div>'
+    chips = ''
+    for f, on in [('금융', True), ('부동산', False), ('결제·쇼핑', False), ('콘텐츠·게임', False), ('광고', False)]:
+        bg, ink = TONES[LEVEL[f]]
+        p = ICONS[[k for k, v in ICONS.items() if v[0] == f][0]][1]
+        style = f'background:{ink};color:#fff' if on else f'background:{bg};color:{ink}'
+        chips += (f'<span class="chip" style="{style}"><svg viewBox="0 0 24 24" width="22" height="22">'
+                  f'{svg(p, "#fff" if on else ink, 1.8)}</svg>{f} {3 if on else 2}</span>')
+    rows = ''
+    for f, app, txt in [('금융', 'Investing.com', 'AI가 고른 12월 추천 종목 곧 공개'), ('결제·쇼핑', '네이버페이', '올영세일 최대 1만원 포인트 적립'),
+                        ('광고', '잡코리아', '(광고) 오늘의 AI추천 공고')]:
+        bg, ink = TONES[LEVEL[f]]
+        p = ICONS[[k for k, v in ICONS.items() if v[0] == f][0]][1]
+        rows += (f'<div class="row"><div class="ri" style="background:{bg}"><svg viewBox="0 0 24 24" width="30" height="30">{svg(p, ink)}</svg></div>'
+                 f'<div><div class="rh" style="color:{ink}">{f} · {app}</div><div class="rb">{txt}</div></div></div>')
     (ROOT / 'tools/icons_preview.html').write_text(
-        '<html><meta charset="utf-8"><body style="margin:0;background:#F2F2F7;font-family:Noto Sans CJK KR;color:#111">'
-        '<style>.g{display:flex;flex-wrap:wrap;gap:22px;padding:24px;width:900px}.c{text-align:center;font-size:18px}'
-        '.t{width:130px;height:130px;border-radius:30px;display:flex;align-items:center;justify-content:center;margin-bottom:8px}</style>'
-        f'<div class="g">{cells}</div></body></html>', encoding='utf-8')
+        '<html><meta charset="utf-8"><body style="margin:0;background:#FAFAFB;font-family:Noto Sans CJK KR;color:#1C1C1E">'
+        '<style>.g{display:flex;flex-wrap:wrap;gap:20px;padding:24px 24px 8px;width:900px}.c{text-align:center;font-size:16px;color:#3A3A3C}'
+        '.t{width:112px;height:112px;border-radius:28px;display:flex;align-items:center;justify-content:center;margin-bottom:8px}'
+        '.chips{padding:8px 24px;display:flex;gap:10px}.chip{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:20px;font-size:17px;font-weight:600}'
+        '.row{display:flex;gap:14px;align-items:center;padding:12px 24px;width:600px}.ri{width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center}'
+        '.rh{font-size:14px;font-weight:600}.rb{font-size:17px;margin-top:2px}</style>'
+        f'<div class="g">{cells}</div><div class="chips">{chips}</div>{rows}</body></html>', encoding='utf-8')
     print(len(ICONS), 'icons written')

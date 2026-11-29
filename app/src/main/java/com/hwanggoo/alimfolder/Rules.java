@@ -276,26 +276,28 @@ final class Rules {
             return r;
         }
 
-        // 2. 메신저 개인 대화
+        // 2. "(광고)" 표시가 붙은 알림은 카카오톡 채널 메시지여도 광고 (법적으로 붙는 표시라 오판 거의 없음)
+        boolean marked = containsAny(all, adMarkers);
+
+        // 3. 메신저 개인 대화
         String kakaoFolder = null;
         if (KAKAO_TALK.equals(pkg)) {
             kakaoFolder = bestMatch(title, kakaoHint);
-            if (kakaoFolder == null && messaging) {
+            if (kakaoFolder == null && messaging && !marked) {
                 r.folder = MESSENGER; r.ad = false; r.action = KEEP; r.reason = "카카오톡 대화";
                 return r;
             }
-        } else if (messaging || MESSENGER.equals(apps.get(pkg))) {
+        } else if (!marked && (messaging || MESSENGER.equals(apps.get(pkg)))) {
             r.folder = MESSENGER; r.ad = false; r.action = KEEP; r.reason = "메신저";
             return r;
         }
 
-        // 3. 광고
-        r.ad = Classifier.isAd(all, extraAdKeywords)
-                || containsAny(all, adMarkers)
+        // 4. 광고
+        r.ad = marked || Classifier.isAd(all, extraAdKeywords)
                 || (androidCat != null && adAndroidCats.contains(androidCat))
                 || adScore(all) >= adThreshold;
 
-        // 4. 폴더
+        // 5. 폴더
         String folder = kakaoFolder;
         String how = kakaoFolder != null ? "카카오 채널 이름" : null;
         if (folder == null && !KAKAO_TALK.equals(pkg)) {

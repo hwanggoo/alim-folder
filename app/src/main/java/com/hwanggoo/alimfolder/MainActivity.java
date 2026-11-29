@@ -221,11 +221,25 @@ public class MainActivity extends Activity
         boolean post = Build.VERSION.SDK_INT < 33
                 || checkSelfPermission("android.permission.POST_NOTIFICATIONS")
                 == PackageManager.PERMISSION_GRANTED;
-        if (listener && post) {
+        if (listener && post && AdListenerService.instance == null) {
+            // 권한은 켜져 있는데 실제 감시가 안 붙어 있음 (재설치·업데이트 직후 삼성 등)
+            statusView.setText("연결이 끊겨 있어요 · 다시 연결하는 중…");
+            statusView.setTextColor(ui.bad);
+            permButton.setText("다시 연결하기");
+            permButton.setVisibility(View.VISIBLE);
+            permButton.setOnClickListener(v -> reconnect(true));
+            if (!autoTried) {
+                autoTried = true;
+                reconnect(false);
+            }
+        } else if (listener && post) {
             statusView.setText(Store.isEnabled(this) ? "✓ 작동 중" : "일시 정지됨 · 설정에서 켜기");
             statusView.setTextColor(Store.isEnabled(this) ? ui.good : ui.sub);
             permButton.setVisibility(View.GONE);
         } else if (!listener) {
+            permButton.setText("알림 접근 권한 켜기");
+            permButton.setOnClickListener(v -> startActivity(
+                    new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
             statusView.setText("알림 접근 권한이 꺼져 있어요 → '알림 폴더' 켜기");
             statusView.setTextColor(ui.bad);
             permButton.setVisibility(View.VISIBLE);
@@ -234,6 +248,24 @@ public class MainActivity extends Activity
             statusView.setTextColor(ui.bad);
             permButton.setVisibility(View.GONE);
         }
+    }
+
+    private boolean autoTried;
+
+    /** 알림 감시 다시 붙이기. 1.5초 뒤에도 안 붙으면 권한 화면으로 안내. */
+    private void reconnect(boolean byUser) {
+        AdListenerService.hardRebind(this);
+        statusView.postDelayed(() -> {
+            refreshStatus();
+            if (byUser && AdListenerService.instance == null) {
+                new AlertDialog.Builder(this)
+                        .setMessage("자동으로 다시 연결이 안 됐어요.\n알림 접근 화면에서 '알림 폴더'를 껐다가 다시 켜주세요.")
+                        .setPositiveButton("열기", (d, w) -> startActivity(
+                                new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)))
+                        .setNegativeButton("닫기", null)
+                        .show();
+            }
+        }, 1500);
     }
 
     static boolean listenerEnabled(Context c) {

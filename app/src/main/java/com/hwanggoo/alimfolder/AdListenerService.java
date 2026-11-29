@@ -73,6 +73,30 @@ public class AdListenerService extends NotificationListenerService {
     @Override
     public void onListenerDisconnected() {
         instance = null;
+        rebind(this);
+    }
+
+    /**
+     * 앱을 업데이트하거나 시스템이 정리하면 알림 감시가 끊긴 채로 남는 경우가 있다 (특히 삼성).
+     * 시스템에 다시 연결을 요청하고, 그래도 안 되면 서비스를 껐다 켜서 강제로 다시 붙인다.
+     */
+    static void rebind(Context c) {
+        android.content.ComponentName cn = new android.content.ComponentName(c, AdListenerService.class);
+        try {
+            NotificationListenerService.requestRebind(cn);
+        } catch (Exception ignored) {
+        }
+    }
+
+    static void hardRebind(Context c) {
+        android.content.ComponentName cn = new android.content.ComponentName(c, AdListenerService.class);
+        PackageManager pm = c.getPackageManager();
+        try {
+            pm.setComponentEnabledSetting(cn, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+            pm.setComponentEnabledSetting(cn, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+        } catch (Exception ignored) {
+        }
+        rebind(c);
     }
 
     /** 지금 떠 있는 상시 알림(걸음 수·실행 중 표시 등). 다른 앱이 지울 수 없어서 목록만 보여준다. */

@@ -18,6 +18,7 @@ import android.view.ViewGroup;
 import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.Switch;
@@ -25,7 +26,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class MainActivity extends Activity
         implements SharedPreferences.OnSharedPreferenceChangeListener {
@@ -34,6 +37,8 @@ public class MainActivity extends Activity
     private Button permButton;
     private TextView countView;
     private TextView emptyView;
+    private LinearLayout chipRow;
+    private String selectedFolder; // null = 전체
     private final List<Store.Item> items = new ArrayList<>();
     private BaseAdapter adapter;
 
@@ -48,6 +53,15 @@ public class MainActivity extends Activity
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
         }
         AdListenerService.ensureChannel(this);
+        selectedFolder = getIntent().getStringExtra(AdListenerService.EXTRA_FOLDER);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        selectedFolder = intent.getStringExtra(AdListenerService.EXTRA_FOLDER);
+        reload();
     }
 
     @Override
@@ -109,11 +123,27 @@ public class MainActivity extends Activity
         root.addView(battery);
 
         Switch enabled = new Switch(this);
-        enabled.setText("(광고) 알림을 폴더에 모으기");
+        enabled.setText("광고 알림을 광고 폴더에 모으기");
         enabled.setChecked(Store.isEnabled(this));
         enabled.setPadding(0, dp(8), 0, dp(8));
         enabled.setOnCheckedChangeListener((b, on) -> Store.setEnabled(this, on));
         root.addView(enabled);
+
+        Switch categories = new Switch(this);
+        categories.setText("광고 아닌 알림도 카테고리 폴더로 묶기 (금융·쇼핑 등)");
+        categories.setChecked(Store.isCategoryEnabled(this));
+        categories.setPadding(0, dp(4), 0, dp(8));
+        categories.setOnCheckedChangeListener((b, on) -> {
+            Store.setCategoryEnabled(this, on);
+            Toast.makeText(this, on ? "새로 오는 알림부터 카테고리별로 묶어요" : "카테고리 묶기를 껐어요",
+                    Toast.LENGTH_SHORT).show();
+        });
+        root.addView(categories);
+
+        Button logButton = new Button(this);
+        logButton.setText("최근 알림 분류 기록 보기");
+        logButton.setOnClickListener(v -> showLog());
+        root.addView(logButton);
 
         // 추가 키워드
         LinearLayout kwRow = new LinearLayout(this);
@@ -135,6 +165,14 @@ public class MainActivity extends Activity
         kwRow.addView(kwSave);
         root.addView(kwRow);
 
+        // 폴더 선택 버튼 줄
+        HorizontalScrollView chipScroll = new HorizontalScrollView(this);
+        chipScroll.setHorizontalScrollBarEnabled(false);
+        chipRow = new LinearLayout(this);
+        chipRow.setOrientation(LinearLayout.HORIZONTAL);
+        chipScroll.addView(chipRow);
+        root.addView(chipScroll);
+
         // 개수 + 모두 지우기
         LinearLayout countRow = new LinearLayout(this);
         countRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -148,10 +186,18 @@ public class MainActivity extends Activity
         Button clear = new Button(this);
         clear.setText("모두 지우기");
         clear.setOnClickListener(v -> new AlertDialog.Builder(this)
-                .setMessage("폴더에 모인 광고 알림을 모두 지울까요?")
+                .setMessage(selectedFolder == null
+                        ? "모든 폴더의 알림을 지울까요?"
+                        : selectedFolder + " 폴더의 알림을 모두 지울까요?")
                 .setPositiveButton("지우기", (d, w) -> {
-                    Store.clear(this);
-                    AdListenerService.forget(null);
+                    if (selectedFolder == null) {
+                        Store.clear(this);
+                        AdListenerService.forget(null);
+                    } else {
+                        for (String id : Store.clearFolder(this, selectedFolder)) {
+                            AdListenerService.forget(id);
+                        }
+                    }
                     AdListenerService.refreshFolder(this);
                 })
                 .setNegativeButton("취소", null)
@@ -166,7 +212,7 @@ public class MainActivity extends Activity
         root.addView(hint);
 
         emptyView = new TextView(this);
-        emptyView.setText("아직 모인 광고 알림이 없어요");
+        emptyView.setText("아직 모인 알림이 없어요");
         emptyView.setGravity(Gravity.CENTER);
         emptyView.setPadding(0, dp(32), 0, dp(32));
         emptyView.setTextColor(Color.GRAY);
@@ -216,11 +262,61 @@ public class MainActivity extends Activity
     }
 
     private void reload() {
+        List<Store.Item> all = Store.load(this);
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        for (String name : Rules.get(this).folderNames()) counts.put(name, 0);
+        for (Store.Item it : all) {
+            Integer n = counts.get(it.folder);
+            counts.put(it.folder, n == null ? 1 : n + 1);
+        }
+        if (selectedFolder != null && counts.getOrDefault(selectedFolder, 0) == 0) selectedFolder = null;
+
         items.clear();
-        items.addAll(Store.load(this));
+        for (Store.Item it : all) {
+            if (selectedFolder == null || selectedFolder.equals(it.folder)) items.add(it);
+        }
         adapter.notifyDataSetChanged();
-        countView.setText("광고 폴더 " + items.size() + "개");
+        countView.setText((selectedFolder == null ? "전체" : selectedFolder + " 폴더") + " " + items.size() + "개");
         emptyView.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
+
+        chipRow.removeAllViews();
+        addChip("전체 " + all.size(), null);
+        for (Map.Entry<String, Integer> e : counts.entrySet()) {
+            if (e.getValue() > 0) addChip(e.getKey() + " " + e.getValue(), e.getKey());
+        }
+    }
+
+    private void addChip(String label, String folder) {
+        Button chip = new Button(this);
+        chip.setText(label);
+        chip.setAllCaps(false);
+        boolean on = folder == null ? selectedFolder == null : folder.equals(selectedFolder);
+        chip.setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+        chip.setAlpha(on ? 1f : 0.6f);
+        chip.setOnClickListener(v -> {
+            selectedFolder = folder;
+            reload();
+        });
+        chipRow.addView(chip);
+    }
+
+    private void showLog() {
+        List<String> log = Store.loadLog(this);
+        StringBuilder sb = new StringBuilder();
+        if (log.isEmpty()) sb.append("아직 기록이 없어요. 알림이 오면 여기에 분류 결과가 쌓여요.");
+        for (String l : log) sb.append(l).append("\n\n");
+        TextView tv = new TextView(this);
+        tv.setText(sb.toString());
+        tv.setTextIsSelectable(true);
+        tv.setTextSize(13);
+        tv.setPadding(dp(20), dp(12), dp(20), dp(12));
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(tv);
+        new AlertDialog.Builder(this)
+                .setTitle("최근 알림 분류 기록")
+                .setView(sv)
+                .setPositiveButton("닫기", null)
+                .show();
     }
 
     private class ItemAdapter extends BaseAdapter {
@@ -250,7 +346,8 @@ public class MainActivity extends Activity
                 row.addView(body);
             }
             Store.Item it = items.get(pos);
-            head.setText(it.app + " · " + DateUtils.getRelativeTimeSpanString(it.time));
+            String tag = it.ad ? "광고" + (it.category.isEmpty() || Rules.OTHER.equals(it.category) ? "" : "·" + it.category) : it.folder;
+            head.setText(it.app + " · " + tag + " · " + DateUtils.getRelativeTimeSpanString(it.time));
             String b = it.title;
             if (!it.text.isEmpty()) b = b.isEmpty() ? it.text : b + "\n" + it.text;
             body.setText(b);

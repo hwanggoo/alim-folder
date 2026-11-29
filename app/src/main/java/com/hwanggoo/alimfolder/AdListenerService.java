@@ -13,18 +13,28 @@ import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * 다른 앱 알림을 듣고, "(광고)" 알림이면 원래 알림을 지우고
- * "광고 폴더" 알림 하나로 모아 보여준다.
+ * 다른 앱 알림을 듣고 rules.json 규칙으로 분류한다.
+ * - 광고: 원래 알림을 지우고 "광고" 폴더에 조용히 보관
+ * - 묶어서(설정에서 켰을 때): 원래 알림을 지우고 카테고리 폴더 알림으로 묶음
+ * - 그대로: 건드리지 않음 (중요 알림, 메신저 대화 등)
+ * 폴더 알림들은 하나의 그룹("알림 폴더")으로 묶여 알림창에 표시된다.
  */
 public class AdListenerService extends NotificationListenerService {
 
-    static final String CHANNEL_ID = "ad_folder";
-    static final int FOLDER_NOTIFICATION_ID = 1001;
+    static final String CHANNEL_ID = "ad_folder";            // 광고 폴더 (v0.1부터)
+    static final String CATEGORY_CHANNEL_ID = "category_folder";
+    static final String GROUP_KEY = "com.hwanggoo.alimfolder.FOLDERS";
+    static final String EXTRA_FOLDER = "folder";
+    static final int FOLDER_NOTIFICATION_ID = 1001;           // 광고 폴더 알림 id
+    static final int SUMMARY_NOTIFICATION_ID = 1000;
+    private static final int CATEGORY_ID_BASE = 2000;
     private static final int PREVIEW_LINES = 6;
 
     // 원래 알림을 눌렀을 때 열리던 화면 (앱이 살아있는 동안만 보관)
@@ -67,17 +77,32 @@ public class AdListenerService extends NotificationListenerService {
         String ticker = str(n.tickerText);
         String all = title + " " + text + " " + big + " " + sub + " " + ticker;
 
-        if (Classifier.isProtected(all)) return;
-        if (!Classifier.isAd(all, Store.keywords(this))) return;
+        String template = ex.getString(Notification.EXTRA_TEMPLATE, "");
+        boolean messaging = Notification.CATEGORY_MESSAGE.equals(n.category)
+                || template.endsWith("MessagingStyle")
+                || ex.containsKey(Notification.EXTRA_MESSAGES);
+
+        String pkg = sbn.getPackageName();
+        String app = appLabel(this, pkg);
+        Rules.Result r = Rules.get(this).classify(pkg, title, all, n.category, messaging, Store.keywords(this));
+
+        Store.log(this, app + " (" + pkg + ")\n" + (title.isEmpty() ? text : title)
+                + "\n→ " + r.folder + (r.ad ? " · 광고" : "") + " · " + r.action + "  [" + r.reason + "]");
+
+        if (Rules.KEEP.equals(r.action)) return;
+        if (Rules.BUNDLE.equals(r.action) && !Store.isCategoryEnabled(this)) return;
 
         Store.Item item = new Store.Item();
         item.key = sbn.getKey();
         item.id = sbn.getKey() + "@" + sbn.getPostTime();
-        item.pkg = sbn.getPackageName();
-        item.app = appLabel(this, item.pkg);
+        item.pkg = pkg;
+        item.app = app;
         item.title = title;
         item.text = big.isEmpty() ? text : big;
         item.time = sbn.getPostTime();
+        item.folder = r.targetFolder();
+        item.category = r.folder;
+        item.ad = r.ad;
 
         String replaced = Store.add(this, item);
         synchronized (INTENTS) {
@@ -94,53 +119,109 @@ public class AdListenerService extends NotificationListenerService {
     static void ensureChannel(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null) return;
-        NotificationChannel ch = new NotificationChannel(
+        NotificationChannel ad = new NotificationChannel(
                 CHANNEL_ID, "광고 폴더", NotificationManager.IMPORTANCE_LOW);
-        ch.setDescription("모아둔 광고 알림을 하나로 보여줍니다");
-        ch.setShowBadge(false);
-        nm.createNotificationChannel(ch);
+        ad.setDescription("모아둔 광고 알림을 하나로 보여줍니다");
+        ad.setShowBadge(false);
+        nm.createNotificationChannel(ad);
+
+        NotificationChannel cat = new NotificationChannel(
+                CATEGORY_CHANNEL_ID, "카테고리 폴더", NotificationManager.IMPORTANCE_LOW);
+        cat.setDescription("금융·쇼핑 등 카테고리별로 묶은 알림을 보여줍니다");
+        cat.setShowBadge(false);
+        nm.createNotificationChannel(cat);
     }
 
+    static int notificationId(Context c, String folder) {
+        if (Rules.AD_FOLDER.equals(folder)) return FOLDER_NOTIFICATION_ID;
+        int idx = Rules.get(c).folderNames().indexOf(folder);
+        return CATEGORY_ID_BASE + Math.max(idx, 0);
+    }
+
+    /** 폴더별 알림과 묶음 요약 알림을 다시 그린다. */
     static void refreshFolder(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null) return;
-        List<Store.Item> items = Store.load(c);
-        if (items.isEmpty()) {
-            nm.cancel(FOLDER_NOTIFICATION_ID);
-            return;
-        }
         ensureChannel(c);
 
+        List<String> names = Rules.get(c).folderNames();
+        Map<String, List<Store.Item>> byFolder = new LinkedHashMap<>();
+        for (String name : names) byFolder.put(name, new ArrayList<>());
+        for (Store.Item it : Store.load(c)) {
+            List<Store.Item> list = byFolder.get(it.folder);
+            if (list == null) list = byFolder.get(Rules.OTHER);
+            if (list != null) list.add(it);
+        }
+
+        List<String> summaryLines = new ArrayList<>();
+        int total = 0;
+        long latest = 0;
+        try {
+            for (Map.Entry<String, List<Store.Item>> e : byFolder.entrySet()) {
+                String folder = e.getKey();
+                List<Store.Item> items = e.getValue();
+                int id = notificationId(c, folder);
+                if (items.isEmpty()) {
+                    nm.cancel(id);
+                    continue;
+                }
+                total += items.size();
+                latest = Math.max(latest, items.get(0).time);
+                summaryLines.add(folder + " " + items.size() + "개 · " + line(items.get(0)));
+                nm.notify(id, folderNotification(c, folder, items, id));
+            }
+            if (total == 0) {
+                nm.cancel(SUMMARY_NOTIFICATION_ID);
+                return;
+            }
+            Notification.InboxStyle style = new Notification.InboxStyle();
+            for (String l : summaryLines) style.addLine(l);
+            Notification summary = new Notification.Builder(c, CATEGORY_CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_folder)
+                    .setContentTitle("알림 폴더 · " + total + "개")
+                    .setContentText(summaryLines.get(0))
+                    .setStyle(style)
+                    .setContentIntent(openIntent(c, null, SUMMARY_NOTIFICATION_ID))
+                    .setGroup(GROUP_KEY)
+                    .setGroupSummary(true)
+                    .setOnlyAlertOnce(true)
+                    .setShowWhen(true)
+                    .setWhen(latest)
+                    .build();
+            nm.notify(SUMMARY_NOTIFICATION_ID, summary);
+        } catch (SecurityException ignored) {
+            // 알림 권한 없음
+        }
+    }
+
+    private static Notification folderNotification(Context c, String folder,
+                                                   List<Store.Item> items, int id) {
         Notification.InboxStyle style = new Notification.InboxStyle();
         int shown = Math.min(PREVIEW_LINES, items.size());
-        for (int i = 0; i < shown; i++) {
-            style.addLine(line(items.get(i)));
-        }
-        if (items.size() > shown) {
-            style.setSummaryText("+" + (items.size() - shown) + "개 더");
-        }
+        for (int i = 0; i < shown; i++) style.addLine(line(items.get(i)));
+        if (items.size() > shown) style.setSummaryText("+" + (items.size() - shown) + "개 더");
 
-        Intent open = new Intent(c, MainActivity.class)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent pi = PendingIntent.getActivity(c, 0, open,
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-
-        Notification folder = new Notification.Builder(c, CHANNEL_ID)
+        String channel = Rules.AD_FOLDER.equals(folder) ? CHANNEL_ID : CATEGORY_CHANNEL_ID;
+        return new Notification.Builder(c, channel)
                 .setSmallIcon(R.drawable.ic_folder)
-                .setContentTitle("광고 폴더 · " + items.size() + "개")
+                .setContentTitle(folder + " 폴더 · " + items.size() + "개")
                 .setContentText(line(items.get(0)))
                 .setStyle(style)
-                .setContentIntent(pi)
+                .setContentIntent(openIntent(c, folder, id))
+                .setGroup(GROUP_KEY)
                 .setOnlyAlertOnce(true)
                 .setShowWhen(true)
                 .setWhen(items.get(0).time)
                 .setNumber(items.size())
                 .build();
-        try {
-            nm.notify(FOLDER_NOTIFICATION_ID, folder);
-        } catch (SecurityException ignored) {
-            // 알림 권한 없음
-        }
+    }
+
+    private static PendingIntent openIntent(Context c, String folder, int requestCode) {
+        Intent open = new Intent(c, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        if (folder != null) open.putExtra(EXTRA_FOLDER, folder);
+        return PendingIntent.getActivity(c, requestCode, open,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     private static String line(Store.Item it) {

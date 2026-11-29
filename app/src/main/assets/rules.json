@@ -1,0 +1,369 @@
+{
+  "version": 1,
+  "order": [
+    "1. 중요 키워드가 있으면 무조건 \"중요\" 폴더, 처리 방식 \"그대로\"",
+    "2. 메신저 개인 대화(알림 카테고리 msg, MessagingStyle)는 건드리지 않음",
+    "3. 광고 판별: 광고 표시 문구 또는 알림 카테고리 promo, 또는 광고 키워드 점수 2점 이상",
+    "4. 폴더 결정: 앱 분류표 → 내용 키워드 → 안드로이드 알림 카테고리 → \"기타\"",
+    "5. 카카오톡 채널·알림톡은 보낸 곳(제목)과 내용 키워드로 폴더 결정"
+  ],
+  "important": {
+    "keywords": [
+      "인증번호",
+      "인증 번호",
+      "보안 알림",
+      "보안알림",
+      "로그인 시도",
+      "새 기기",
+      "비밀번호",
+      "본인확인",
+      "OTP",
+      "결제 승인",
+      "승인 취소",
+      "해외 결제",
+      "도용",
+      "긴급"
+    ],
+    "action": "그대로"
+  },
+  "ad": {
+    "markers": [
+      "(광고)",
+      "[광고]",
+      "(AD)",
+      "[AD]",
+      "무료수신거부",
+      "수신거부"
+    ],
+    "android_categories": [
+      "promo"
+    ],
+    "keywords": {
+      "할인": 1,
+      "쿠폰": 1,
+      "특가": 1,
+      "이벤트": 1,
+      "혜택": 1,
+      "적립": 1,
+      "리워드": 2,
+      "출석": 2,
+      "포인트": 1,
+      "까지만": 1,
+      "투표": 1,
+      "타임딜": 2,
+      "가입 가능": 1,
+      "최대": 1,
+      "지금 바로": 1,
+      "놓치지": 1,
+      "추천": 1,
+      "무료": 1,
+      "선착순": 1,
+      "%": 1
+    },
+    "threshold": 2,
+    "action": "조용히 보관"
+  },
+  "folders": {
+    "금융": {
+      "keywords": [
+        "입금",
+        "출금",
+        "이체",
+        "잔액",
+        "결제",
+        "승인",
+        "카드",
+        "대출",
+        "이자",
+        "보험",
+        "증권",
+        "주가",
+        "체결",
+        "매수",
+        "매도",
+        "환율",
+        "코인",
+        "배당",
+        "청구",
+        "보장",
+        "하락",
+        "상승",
+        "가격",
+        "수익률"
+      ],
+      "action": "묶어서"
+    },
+    "부동산": {
+      "keywords": [
+        "매물",
+        "전세",
+        "월세",
+        "매매",
+        "청약",
+        "분양",
+        "실거래",
+        "시세",
+        "아파트",
+        "관리비",
+        "임대",
+        "등기",
+        "중개"
+      ],
+      "action": "묶어서"
+    },
+    "결제·쇼핑": {
+      "keywords": [
+        "주문",
+        "배송",
+        "도착",
+        "출고",
+        "택배",
+        "반품",
+        "교환",
+        "장바구니",
+        "구매"
+      ],
+      "action": "묶어서"
+    },
+    "배달·생활": {
+      "keywords": [
+        "배달",
+        "라이더",
+        "픽업",
+        "음식"
+      ],
+      "action": "그대로"
+    },
+    "교통·이동": {
+      "keywords": [
+        "택시",
+        "기사",
+        "출발",
+        "열차",
+        "승차",
+        "주차",
+        "하이패스"
+      ],
+      "action": "그대로"
+    },
+    "구인·부업": {
+      "keywords": [
+        "채용",
+        "지원",
+        "면접",
+        "공고",
+        "이력서",
+        "알바",
+        "오더",
+        "부업"
+      ],
+      "action": "묶어서"
+    },
+    "메신저·메일": {
+      "keywords": [],
+      "action": "그대로"
+    },
+    "소셜": {
+      "keywords": [
+        "좋아요",
+        "댓글",
+        "팔로우",
+        "스토리",
+        "게시물",
+        "태그"
+      ],
+      "action": "묶어서"
+    },
+    "콘텐츠·게임": {
+      "keywords": [
+        "에피소드",
+        "Ep.",
+        "화 공개",
+        "신작",
+        "업데이트",
+        "시즌",
+        "웹툰",
+        "게임",
+        "라이브"
+      ],
+      "action": "묶어서"
+    },
+    "뉴스·포털": {
+      "keywords": [
+        "속보",
+        "뉴스",
+        "단독"
+      ],
+      "action": "묶어서"
+    },
+    "공공·통신": {
+      "keywords": [
+        "과태료",
+        "세금",
+        "고지",
+        "국세",
+        "지방세",
+        "연금",
+        "건강보험",
+        "정부",
+        "요금"
+      ],
+      "action": "그대로"
+    },
+    "폰·사진·건강": {
+      "keywords": [
+        "리포트",
+        "추억",
+        "사진",
+        "걸음",
+        "수면",
+        "백업"
+      ],
+      "action": "묶어서"
+    },
+    "기타": {
+      "keywords": [],
+      "action": "묶어서"
+    }
+  },
+  "android_category_fallback": {
+    "msg": "메신저·메일",
+    "email": "메신저·메일",
+    "transport": "콘텐츠·게임",
+    "navigation": "교통·이동",
+    "social": "소셜",
+    "event": "공공·통신",
+    "reminder": "공공·통신"
+  },
+  "kakao_channel_hint": {
+    "금융": [
+      "은행",
+      "카드",
+      "증권",
+      "보험",
+      "페이",
+      "캐피탈",
+      "저축"
+    ],
+    "부동산": [
+      "부동산",
+      "공인중개",
+      "분양",
+      "주택"
+    ],
+    "결제·쇼핑": [
+      "택배",
+      "배송",
+      "쇼핑",
+      "마켓",
+      "몰"
+    ],
+    "공공·통신": [
+      "국세청",
+      "정부",
+      "구청",
+      "시청",
+      "공단"
+    ]
+  },
+  "apps": {
+    "com.kbstar.kbbank": "금융",
+    "com.shinhan.sbanking": "금융",
+    "com.wooribank.smart.npib": "금융",
+    "com.kebhana.hanapush": "금융",
+    "nh.smart.banking": "금융",
+    "com.kakaobank.channel": "금융",
+    "viva.republica.toss": "금융",
+    "com.kbankwithu.app": "금융",
+    "com.ibk.android.ionebank": "금융",
+    "com.kiwoom.heromts": "금융",
+    "com.samsungpop.android.mpop": "금융",
+    "com.shcard.smartpay": "금융",
+    "kr.co.samsungcard.mpocket": "금융",
+    "com.hyundaicard.appcard": "금융",
+    "com.kbcard.cxh.appcard": "금융",
+    "com.lcacApp": "금융",
+    "com.hanaskcard.paycla": "금융",
+    "kvp.jjy.MispAndroid320": "금융",
+    "com.rainist.banksalad2": "금융",
+    "com.fusionmedia.investing": "금융",
+    "com.dunamu.exchange.upbit": "금융",
+    "com.btckorea.bithumb": "금융",
+    "com.naverfin.payapp": "결제·쇼핑",
+    "com.kakaopay.app": "결제·쇼핑",
+    "com.samsung.android.spay": "결제·쇼핑",
+    "com.nhnent.payapp": "결제·쇼핑",
+    "com.coupang.mobile": "결제·쇼핑",
+    "com.elevenst": "결제·쇼핑",
+    "com.ebay.kr.gmarket": "결제·쇼핑",
+    "com.ebay.kr.auction": "결제·쇼핑",
+    "com.ssg.serviceapp.android.egiftcertificate": "결제·쇼핑",
+    "com.musinsa.store": "결제·쇼핑",
+    "com.croquis.zigzag": "결제·쇼핑",
+    "com.banhala.android": "결제·쇼핑",
+    "com.the29cm.app29cm": "결제·쇼핑",
+    "com.dbs.kurly.m2": "결제·쇼핑",
+    "net.bucketplace": "결제·쇼핑",
+    "com.alibaba.aliexpresshd": "결제·쇼핑",
+    "com.einnovation.temu": "결제·쇼핑",
+    "com.towneers.www": "결제·쇼핑",
+    "kr.co.quicket": "결제·쇼핑",
+    "com.chbreeze.jikbang4a": "부동산",
+    "kr.co.station3.dabang": "부동산",
+    "com.hogangnono.hogangnono": "부동산",
+    "com.nhn.land.android": "부동산",
+    "com.sampleapp": "배달·생활",
+    "com.fineapp.yogiyo": "배달·생활",
+    "com.coupang.mobile.eats": "배달·생활",
+    "com.kakao.taxi": "교통·이동",
+    "net.daum.android.map": "교통·이동",
+    "com.nhn.android.nmap": "교통·이동",
+    "com.skt.tmap.ku": "교통·이동",
+    "com.korail.talk": "교통·이동",
+    "kr.socar.socarapp4": "교통·이동",
+    "com.jobkorea.app": "구인·부업",
+    "com.albamon.app": "구인·부업",
+    "com.cashwalk.cashwalk": "구인·부업",
+    "com.kakao.talk": "메신저·메일",
+    "com.samsung.android.messaging": "메신저·메일",
+    "com.google.android.apps.messaging": "메신저·메일",
+    "org.telegram.messenger": "메신저·메일",
+    "jp.naver.line.android": "메신저·메일",
+    "com.whatsapp": "메신저·메일",
+    "com.discord": "메신저·메일",
+    "com.google.android.gm": "메신저·메일",
+    "com.instagram.android": "소셜",
+    "com.instagram.barcelona": "소셜",
+    "com.facebook.katana": "소셜",
+    "com.twitter.android": "소셜",
+    "com.zhiliaoapp.musically": "소셜",
+    "com.nhn.android.band": "소셜",
+    "com.nhn.android.navercafe": "소셜",
+    "com.google.android.youtube": "콘텐츠·게임",
+    "com.netflix.mediaclient": "콘텐츠·게임",
+    "net.cj.cjhv.gs.tving": "콘텐츠·게임",
+    "kr.co.captv.pooqV2": "콘텐츠·게임",
+    "com.coupang.mobile.play": "콘텐츠·게임",
+    "com.frograms.wplay": "콘텐츠·게임",
+    "com.nhn.android.webtoon": "콘텐츠·게임",
+    "com.kakao.page": "콘텐츠·게임",
+    "com.iloen.melon": "콘텐츠·게임",
+    "com.ktmusic.geniemusic": "콘텐츠·게임",
+    "com.spotify.music": "콘텐츠·게임",
+    "kr.co.nowcom.mobile.afreeca": "콘텐츠·게임",
+    "com.android.vending": "콘텐츠·게임",
+    "com.nhn.android.search": "뉴스·포털",
+    "net.daum.android.daum": "뉴스·포털",
+    "com.google.android.googlequicksearchbox": "뉴스·포털",
+    "kr.go.nts.android": "공공·통신",
+    "kr.go.minwon.m": "공공·통신",
+    "com.sktelecom.tauth": "공공·통신",
+    "com.kt.ktauth": "공공·통신",
+    "com.sktelecom.minit": "공공·통신",
+    "com.sec.android.app.shealth": "폰·사진·건강",
+    "com.sec.android.gallery3d": "폰·사진·건강",
+    "com.google.android.apps.photos": "폰·사진·건강",
+    "com.samsung.android.forest": "폰·사진·건강",
+    "com.google.android.gms": "폰·사진·건강"
+  }
+}

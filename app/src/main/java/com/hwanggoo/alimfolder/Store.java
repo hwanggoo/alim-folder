@@ -16,7 +16,10 @@ final class Store {
     static final String KEY_ITEMS = "items";
     static final String KEY_ENABLED = "enabled";
     static final String KEY_KEYWORDS = "keywords";
-    private static final int MAX_ITEMS = 300;
+    static final String KEY_CATEGORIES = "categories";
+    static final String KEY_LOG = "log";
+    private static final int MAX_ITEMS = 500;
+    private static final int MAX_LOG = 60;
 
     static final class Item {
         String id;    // 고유 id (key@postTime)
@@ -26,6 +29,9 @@ final class Store {
         String title;
         String text;
         long time;
+        String folder = Rules.AD_FOLDER; // 보관된 폴더 (광고 또는 카테고리)
+        String category = "";            // 원래 카테고리 (광고여도 금융·쇼핑 등 기록)
+        boolean ad;
     }
 
     private Store() {}
@@ -40,6 +46,15 @@ final class Store {
 
     static void setEnabled(Context c, boolean on) {
         prefs(c).edit().putBoolean(KEY_ENABLED, on).apply();
+    }
+
+    /** 광고가 아닌 알림도 카테고리 폴더로 묶을지 (기본 꺼짐) */
+    static boolean isCategoryEnabled(Context c) {
+        return prefs(c).getBoolean(KEY_CATEGORIES, false);
+    }
+
+    static void setCategoryEnabled(Context c, boolean on) {
+        prefs(c).edit().putBoolean(KEY_CATEGORIES, on).apply();
     }
 
     static String keywordsRaw(Context c) {
@@ -73,6 +88,9 @@ final class Store {
                 it.title = o.optString("title");
                 it.text = o.optString("text");
                 it.time = o.optLong("time");
+                it.folder = o.optString("folder", Rules.AD_FOLDER);
+                it.category = o.optString("category", "");
+                it.ad = o.optBoolean("ad", Rules.AD_FOLDER.equals(it.folder));
                 out.add(it);
             }
         } catch (Exception ignored) {
@@ -92,6 +110,9 @@ final class Store {
                 o.put("title", it.title);
                 o.put("text", it.text);
                 o.put("time", it.time);
+                o.put("folder", it.folder);
+                o.put("category", it.category);
+                o.put("ad", it.ad);
                 arr.put(o);
             }
         } catch (Exception ignored) {
@@ -129,5 +150,40 @@ final class Store {
 
     static synchronized void clear(Context c) {
         save(c, new ArrayList<>());
+    }
+
+    /** 한 폴더만 비우기. 지워진 항목 id 목록을 돌려준다. */
+    static synchronized List<String> clearFolder(Context c, String folder) {
+        List<Item> items = load(c);
+        List<Item> keep = new ArrayList<>();
+        List<String> removed = new ArrayList<>();
+        for (Item it : items) {
+            if (it.folder.equals(folder)) removed.add(it.id); else keep.add(it);
+        }
+        save(c, keep);
+        return removed;
+    }
+
+    // ---------- 분류 기록 (최근 알림이 어떻게 분류됐는지) ----------
+
+    static synchronized void log(Context c, String line) {
+        try {
+            JSONArray old = new JSONArray(prefs(c).getString(KEY_LOG, "[]"));
+            JSONArray arr = new JSONArray();
+            arr.put(line);
+            for (int i = 0; i < old.length() && arr.length() < MAX_LOG; i++) arr.put(old.getString(i));
+            prefs(c).edit().putString(KEY_LOG, arr.toString()).apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    static synchronized List<String> loadLog(Context c) {
+        List<String> out = new ArrayList<>();
+        try {
+            JSONArray arr = new JSONArray(prefs(c).getString(KEY_LOG, "[]"));
+            for (int i = 0; i < arr.length(); i++) out.add(arr.getString(i));
+        } catch (Exception ignored) {
+        }
+        return out;
     }
 }

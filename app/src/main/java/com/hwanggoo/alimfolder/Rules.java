@@ -1,0 +1,225 @@
+package com.hwanggoo.alimfolder;
+
+import android.content.Context;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * assets/rules.json 을 읽어서 알림 하나를 폴더(카테고리)로 분류한다.
+ *
+ * 순서
+ * 1. 중요 키워드(인증번호·보안 등) → "중요", 그대로
+ * 2. 메신저 개인 대화 → 그대로 (카카오톡은 채널·알림톡이면 분류 계속)
+ * 3. 광고 판별 → 광고면 "광고" 폴더에 조용히 보관
+ * 4. 폴더: 앱 분류표 → 내용 키워드 → 안드로이드 알림 카테고리 → "기타"
+ */
+final class Rules {
+
+    static final String AD_FOLDER = "광고";
+    static final String IMPORTANT = "중요";
+    static final String MESSENGER = "메신저·메일";
+    static final String OTHER = "기타";
+
+    static final String KEEP = "그대로";
+    static final String BUNDLE = "묶어서";
+    static final String HIDE = "조용히 보관";
+
+    private static final String KAKAO_TALK = "com.kakao.talk";
+
+    static final class Result {
+        String folder;   // 카테고리 폴더 (금융, 부동산 ...)
+        boolean ad;      // 광고 여부
+        String action;   // 그대로 / 묶어서 / 조용히 보관
+        String reason;   // 왜 이렇게 분류됐는지 (기록 화면용)
+
+        String targetFolder() { return ad ? AD_FOLDER : folder; }
+    }
+
+    private static Rules instance;
+
+    private final Map<String, String> apps = new HashMap<>();
+    private final List<String> important = new ArrayList<>();
+    private final List<String> adMarkers = new ArrayList<>();
+    private final Set<String> adAndroidCats = new HashSet<>();
+    private final Map<String, Integer> adKeywords = new LinkedHashMap<>();
+    private int adThreshold = 2;
+    private final LinkedHashMap<String, List<String>> folderKeywords = new LinkedHashMap<>();
+    private final Map<String, String> folderActions = new HashMap<>();
+    private final Map<String, String> androidFallback = new HashMap<>();
+    private final LinkedHashMap<String, List<String>> kakaoHint = new LinkedHashMap<>();
+
+    static synchronized Rules get(Context c) {
+        if (instance == null) instance = new Rules(c.getApplicationContext());
+        return instance;
+    }
+
+    private Rules(Context c) {
+        try {
+            JSONObject root = new JSONObject(readAsset(c, "rules.json"));
+
+            JSONObject a = root.getJSONObject("apps");
+            for (Iterator<String> it = a.keys(); it.hasNext(); ) {
+                String pkg = it.next();
+                apps.put(pkg, a.getString(pkg));
+            }
+
+            addAll(important, root.getJSONObject("important").getJSONArray("keywords"));
+
+            JSONObject ad = root.getJSONObject("ad");
+            addAll(adMarkers, ad.getJSONArray("markers"));
+            JSONArray cats = ad.getJSONArray("android_categories");
+            for (int i = 0; i < cats.length(); i++) adAndroidCats.add(cats.getString(i));
+            JSONObject kw = ad.getJSONObject("keywords");
+            for (Iterator<String> it = kw.keys(); it.hasNext(); ) {
+                String k = it.next();
+                adKeywords.put(k, kw.getInt(k));
+            }
+            adThreshold = ad.optInt("threshold", 2);
+
+            JSONObject folders = root.getJSONObject("folders");
+            for (Iterator<String> it = folders.keys(); it.hasNext(); ) {
+                String name = it.next();
+                JSONObject f = folders.getJSONObject(name);
+                List<String> list = new ArrayList<>();
+                addAll(list, f.getJSONArray("keywords"));
+                folderKeywords.put(name, list);
+                folderActions.put(name, f.optString("action", BUNDLE));
+            }
+
+            JSONObject fb = root.getJSONObject("android_category_fallback");
+            for (Iterator<String> it = fb.keys(); it.hasNext(); ) {
+                String k = it.next();
+                androidFallback.put(k, fb.getString(k));
+            }
+
+            JSONObject kh = root.getJSONObject("kakao_channel_hint");
+            for (Iterator<String> it = kh.keys(); it.hasNext(); ) {
+                String name = it.next();
+                List<String> list = new ArrayList<>();
+                addAll(list, kh.getJSONArray(name));
+                kakaoHint.put(name, list);
+            }
+        } catch (Exception ignored) {
+            // 규칙 파일이 깨져도 앱은 돌아가게: 이 경우 광고 표기만으로 동작
+        }
+    }
+
+    /** 폴더 이름 목록 (광고 폴더가 맨 앞). 알림 id·버튼 순서에 쓴다. */
+    List<String> folderNames() {
+        List<String> out = new ArrayList<>();
+        out.add(AD_FOLDER);
+        out.addAll(folderKeywords.keySet());
+        return out;
+    }
+
+    Result classify(String pkg, String title, String all, String androidCat,
+                    boolean messaging, List<String> extraAdKeywords) {
+        Result r = new Result();
+
+        // 1. 중요
+        if (Classifier.isProtected(all) || containsAny(all, important)) {
+            r.folder = IMPORTANT; r.ad = false; r.action = KEEP; r.reason = "중요 키워드";
+            return r;
+        }
+
+        // 2. 메신저 개인 대화
+        String kakaoFolder = null;
+        if (KAKAO_TALK.equals(pkg)) {
+            kakaoFolder = bestMatch(title, kakaoHint);
+            if (kakaoFolder == null && messaging) {
+                r.folder = MESSENGER; r.ad = false; r.action = KEEP; r.reason = "카카오톡 대화";
+                return r;
+            }
+        } else if (messaging || MESSENGER.equals(apps.get(pkg))) {
+            r.folder = MESSENGER; r.ad = false; r.action = KEEP; r.reason = "메신저";
+            return r;
+        }
+
+        // 3. 광고
+        r.ad = Classifier.isAd(all, extraAdKeywords)
+                || containsAny(all, adMarkers)
+                || (androidCat != null && adAndroidCats.contains(androidCat))
+                || adScore(all) >= adThreshold;
+
+        // 4. 폴더
+        String folder = kakaoFolder;
+        String how = kakaoFolder != null ? "카카오 채널 이름" : null;
+        if (folder == null && !KAKAO_TALK.equals(pkg)) {
+            folder = apps.get(pkg);
+            if (folder != null) how = "앱 분류표";
+        }
+        if (folder == null) {
+            folder = bestMatch(all, folderKeywords);
+            if (folder != null) how = "내용 키워드";
+        }
+        if (folder == null && androidCat != null) {
+            folder = androidFallback.get(androidCat);
+            if (folder != null) how = "알림 종류(" + androidCat + ")";
+        }
+        if (folder == null) { folder = OTHER; how = "해당 없음"; }
+
+        r.folder = folder;
+        if (r.ad) {
+            r.action = HIDE;
+        } else {
+            String act = folderActions.get(folder);
+            r.action = act == null ? BUNDLE : act;
+        }
+        r.reason = how + (r.ad ? " + 광고 판별" : "");
+        return r;
+    }
+
+    // ---------- 유틸 ----------
+
+    private int adScore(String s) {
+        int score = 0;
+        for (Map.Entry<String, Integer> e : adKeywords.entrySet()) {
+            if (s.contains(e.getKey())) score += e.getValue();
+        }
+        return score;
+    }
+
+    /** 키워드가 가장 많이 걸린 폴더. 없으면 null. */
+    private static String bestMatch(String s, Map<String, List<String>> table) {
+        String best = null;
+        int bestHits = 0;
+        for (Map.Entry<String, List<String>> e : table.entrySet()) {
+            int hits = 0;
+            for (String k : e.getValue()) if (!k.isEmpty() && s.contains(k)) hits++;
+            if (hits > bestHits) { best = e.getKey(); bestHits = hits; }
+        }
+        return best;
+    }
+
+    private static boolean containsAny(String s, List<String> keys) {
+        for (String k : keys) if (!k.isEmpty() && s.contains(k)) return true;
+        return false;
+    }
+
+    private static void addAll(List<String> out, JSONArray arr) throws Exception {
+        for (int i = 0; i < arr.length(); i++) out.add(arr.getString(i));
+    }
+
+    private static String readAsset(Context c, String name) throws Exception {
+        try (InputStream in = c.getAssets().open(name)) {
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+            return new String(bos.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+}

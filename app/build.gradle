@@ -10,7 +10,8 @@ android {
         applicationId 'com.hwanggoo.alimfolder'
         minSdk 26
         targetSdk 35
-        versionCode 11
+        // 빌드 번호를 그대로 써서 항상 올라가게 (덮어 설치 조건)
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '11') as int)
         versionName '0.11'
     }
 

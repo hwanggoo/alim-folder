@@ -297,7 +297,7 @@ public class MainActivity extends Activity
 
     private void addChip(String label, String folder) {
         Rules rules = Rules.get(this);
-        int color = folder == null ? Color.rgb(0x42, 0x42, 0x42) : rules.color(this, folder);
+        int color = folder == null ? Color.rgb(0x3A, 0x3A, 0x3C) : rules.color(this, folder);
         boolean on = folder == null ? selectedFolder == null : folder.equals(selectedFolder);
 
         TextView chip = new TextView(this);
@@ -308,8 +308,8 @@ public class MainActivity extends Activity
         chip.setPadding(dp(14), dp(8), dp(14), dp(8));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(18));
-        bg.setColor(on ? color : Color.TRANSPARENT);
-        bg.setStroke(dp(2), color);
+        // iOS 느낌: 선택 안 된 버튼은 옅은 색 배경, 선택된 버튼은 진한 색
+        bg.setColor(on ? color : (color & 0x00FFFFFF) | 0x1F000000);
         chip.setBackground(bg);
         if (folder != null) {
             chip.setCompoundDrawables(tinted(Rules.icon(folder), on ? Color.WHITE : color, 18), null, null, null);

@@ -214,7 +214,7 @@ public class AdListenerService extends NotificationListenerService {
 
         String channel = Rules.AD_FOLDER.equals(folder) ? CHANNEL_ID : CATEGORY_CHANNEL_ID;
         return new Notification.Builder(c, channel)
-                .setSmallIcon(R.drawable.ic_folder)
+                .setSmallIcon(Rules.icon(folder))
                 .setContentTitle(rules.emoji(c, folder) + " " + folder + " 폴더 · " + items.size() + "개")
                 .setSubText(rules.importance(c, folder) + (Rules.AD_FOLDER.equals(folder) ? "" : " 중요도"))
                 .setColor(rules.color(c, folder))

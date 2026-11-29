@@ -8,6 +8,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
@@ -310,6 +311,11 @@ public class MainActivity extends Activity
         bg.setColor(on ? color : Color.TRANSPARENT);
         bg.setStroke(dp(2), color);
         chip.setBackground(bg);
+        if (folder != null) {
+            chip.setCompoundDrawables(tinted(Rules.icon(folder), on ? Color.WHITE : color, 18), null, null, null);
+            chip.setCompoundDrawablePadding(dp(6));
+        }
+        chip.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMargins(0, dp(6), dp(8), dp(2));
@@ -326,6 +332,13 @@ public class MainActivity extends Activity
             });
         }
         chipRow.addView(chip);
+    }
+
+    private Drawable tinted(int res, int color, int sizeDp) {
+        Drawable d = getDrawable(res).mutate();
+        d.setTint(color);
+        d.setBounds(0, 0, dp(sizeDp), dp(sizeDp));
+        return d;
     }
 
     private void askImportance(String folder) {
@@ -392,9 +405,12 @@ public class MainActivity extends Activity
             Store.Item it = items.get(pos);
             Rules rules = Rules.get(MainActivity.this);
             String tag = it.ad ? "광고" + (it.category.isEmpty() || Rules.OTHER.equals(it.category) ? "" : "·" + it.category) : it.folder;
-            head.setText(rules.emoji(MainActivity.this, it.folder) + " " + tag + " · " + it.app
-                    + " · " + DateUtils.getRelativeTimeSpanString(it.time));
-            head.setTextColor(rules.color(MainActivity.this, it.folder));
+            int col = rules.color(MainActivity.this, it.folder);
+            head.setText(tag + " · " + it.app + " · " + DateUtils.getRelativeTimeSpanString(it.time));
+            head.setTextColor(col);
+            head.setCompoundDrawables(tinted(Rules.icon(it.ad ? Rules.AD_FOLDER : it.folder), col, 16), null, null, null);
+            head.setCompoundDrawablePadding(dp(6));
+            head.setGravity(Gravity.CENTER_VERTICAL);
             String b = it.title;
             if (!it.text.isEmpty()) b = b.isEmpty() ? it.text : b + "\n" + it.text;
             body.setText(b);

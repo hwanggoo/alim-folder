@@ -68,6 +68,30 @@ final class Rules {
     private final Map<String, Integer> levelColor = new HashMap<>();
     private final Map<String, String> levelEmoji = new HashMap<>();
 
+    // 카테고리 아이콘 (흰색 실루엣, 알림 아이콘·버튼에 색을 입혀 사용)
+    private static final Map<String, Integer> ICONS = new HashMap<>();
+    static {
+        ICONS.put(AD_FOLDER, R.drawable.ic_cat_ad);
+        ICONS.put("금융", R.drawable.ic_cat_finance);
+        ICONS.put("부동산", R.drawable.ic_cat_realestate);
+        ICONS.put("결제·쇼핑", R.drawable.ic_cat_shopping);
+        ICONS.put("배달·생활", R.drawable.ic_cat_delivery);
+        ICONS.put("교통·이동", R.drawable.ic_cat_transport);
+        ICONS.put("구인·부업", R.drawable.ic_cat_jobs);
+        ICONS.put(MESSENGER, R.drawable.ic_cat_messenger);
+        ICONS.put("소셜", R.drawable.ic_cat_social);
+        ICONS.put("콘텐츠·게임", R.drawable.ic_cat_content);
+        ICONS.put("뉴스·포털", R.drawable.ic_cat_news);
+        ICONS.put("공공·통신", R.drawable.ic_cat_public);
+        ICONS.put("폰·사진·건강", R.drawable.ic_cat_phone);
+        ICONS.put(OTHER, R.drawable.ic_cat_other);
+    }
+
+    static int icon(String folder) {
+        Integer res = ICONS.get(folder);
+        return res == null ? R.drawable.ic_cat_other : res;
+    }
+
     static synchronized Rules get(Context c) {
         if (instance == null) instance = new Rules(c.getApplicationContext());
         return instance;

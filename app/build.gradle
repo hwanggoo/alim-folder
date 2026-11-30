@@ -12,7 +12,7 @@ android {
         targetSdk 35
         // 빌드 번호를 그대로 써서 항상 올라가게 (덮어 설치 조건)
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '11') as int)
-        versionName '0.19'
+        versionName '0.20'
     }
 
     // 빌드 서버가 보관한 같은 키로 항상 서명 (덮어 설치 조건)

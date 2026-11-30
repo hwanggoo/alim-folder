@@ -336,7 +336,7 @@ public class AdListenerService extends NotificationListenerService {
                 .setColor(rules.color(c, folder))
                 .setContentTitle(rules.emoji(c, folder) + " " + folder + " 폴더 · " + items.size() + "개")
                 .setContentText(boldLine(latest))
-                .setLargeIcon(folderTile(c, folder, null))
+                .setLargeIcon(folderTile(c, folder, latest.pkg))
                 .setStyle(style)
                 .setNumber(items.size())
                 .setSortKey(String.format(Locale.ROOT, "%02d", order))
@@ -431,7 +431,7 @@ public class AdListenerService extends NotificationListenerService {
     static Bitmap folderTile(Context c, String folder, String pkg) {
         Rules rules = Rules.get(c);
         int deep = rules.colorLight(c, folder);
-        String key = folder + "|" + deep + "|" + pkg;
+        String key = "v2|" + folder + "|" + deep + "|" + pkg;
         synchronized (TILES) {
             if (TILES.containsKey(key)) return TILES.get(key);
         }
@@ -439,16 +439,18 @@ public class AdListenerService extends NotificationListenerService {
         Bitmap bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(bmp);
         android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        // 옅은 배경 = 진한 색 14% + 흰색 (불투명이라 어떤 알림창 배경에서도 같은 색)
-        int r = Math.round(0.14f * android.graphics.Color.red(deep) + 0.86f * 255);
-        int g = Math.round(0.14f * android.graphics.Color.green(deep) + 0.86f * 255);
-        int bl = Math.round(0.14f * android.graphics.Color.blue(deep) + 0.86f * 255);
-        p.setColor(android.graphics.Color.rgb(r, g, bl));
+        // 앱 아이콘과 같은 스타일: 폴더 색 그라데이션(밝은 톤 → 진한 톤) + 흰 아이콘
+        int lr = Math.round(android.graphics.Color.red(deep) + (255 - android.graphics.Color.red(deep)) * 0.28f);
+        int lg = Math.round(android.graphics.Color.green(deep) + (255 - android.graphics.Color.green(deep)) * 0.28f);
+        int lb = Math.round(android.graphics.Color.blue(deep) + (255 - android.graphics.Color.blue(deep)) * 0.28f);
+        p.setShader(new android.graphics.LinearGradient(0, 0, s, s,
+                android.graphics.Color.rgb(lr, lg, lb), deep, android.graphics.Shader.TileMode.CLAMP));
         cv.drawRoundRect(0, 0, s, s, s * 0.3f, s * 0.3f, p);
+        p.setShader(null);
         boolean badge = pkg != null;
         try {
             Drawable icon = c.getDrawable(Rules.icon(folder)).mutate();
-            icon.setTint(deep);
+            icon.setTint(android.graphics.Color.WHITE);
             int in = Math.round(s * (badge ? 0.16f : 0.2f));
             int shift = badge ? Math.round(s * 0.06f) : 0;
             icon.setBounds(in - shift, in - shift, s - in - shift, s - in - shift);

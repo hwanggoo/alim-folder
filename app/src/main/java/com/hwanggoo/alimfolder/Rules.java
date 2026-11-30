@@ -71,6 +71,8 @@ final class Rules {
     private final java.util.Set<String> keepCategories = new java.util.HashSet<>();
     private final java.util.Set<String> keepApps = new java.util.HashSet<>();
     private final List<String> keepKeywords = new ArrayList<>();
+    private final LinkedHashMap<String, List<String>> appNameKeywords = new LinkedHashMap<>();
+    private final Map<String, String> appCategoryFallback = new HashMap<>();
     private final Map<String, String> levelEmoji = new HashMap<>();
 
     // 카테고리 아이콘 (흰색 실루엣, 알림 아이콘·버튼에 색을 입혀 사용)
@@ -81,7 +83,7 @@ final class Rules {
         ICONS.put("부동산", R.drawable.ic_cat_realestate);
         ICONS.put("결제·쇼핑", R.drawable.ic_cat_shopping);
         ICONS.put("배달·생활", R.drawable.ic_cat_delivery);
-        ICONS.put("교통·이동", R.drawable.ic_cat_transport);
+        ICONS.put("자동차·교통", R.drawable.ic_cat_transport);
         ICONS.put("구인·부업", R.drawable.ic_cat_jobs);
         ICONS.put(MESSENGER, R.drawable.ic_cat_messenger);
         ICONS.put("소셜", R.drawable.ic_cat_social);
@@ -166,6 +168,20 @@ final class Rules {
                 if (ka != null) for (int i = 0; i < ka.length(); i++) keepApps.add(ka.getString(i));
                 JSONArray kk = keep.optJSONArray("keywords");
                 if (kk != null) for (int i = 0; i < kk.length(); i++) keepKeywords.add(kk.getString(i));
+            }
+
+            JSONObject ank = root.optJSONObject("app_name_keywords");
+            if (ank != null) for (Iterator<String> it = ank.keys(); it.hasNext(); ) {
+                String f = it.next();
+                JSONArray arr = ank.getJSONArray(f);
+                List<String> l = new ArrayList<>();
+                for (int i = 0; i < arr.length(); i++) l.add(arr.getString(i));
+                appNameKeywords.put(f, l);
+            }
+            JSONObject acf = root.optJSONObject("app_category_fallback");
+            if (acf != null) for (Iterator<String> it = acf.keys(); it.hasNext(); ) {
+                String k = it.next();
+                appCategoryFallback.put(k, acf.getString(k));
             }
 
             JSONObject fb = root.getJSONObject("android_category_fallback");
@@ -274,6 +290,15 @@ final class Rules {
 
     Result classify(String pkg, String title, String all, String androidCat,
                     boolean messaging, List<String> extraAdKeywords) {
+        return classify(pkg, null, null, title, all, androidCat, messaging, extraAdKeywords);
+    }
+
+    /**
+     * @param appName 앱 이름 (예: 차덕) — 앱 분류표에 없는 앱도 이름으로 폴더 추정
+     * @param appKind 안드로이드 앱 종류 (maps, game, news, social, audio, video, image) 또는 null
+     */
+    Result classify(String pkg, String appName, String appKind, String title, String all, String androidCat,
+                    boolean messaging, List<String> extraAdKeywords) {
         Result r = new Result();
 
         // 1. 중요
@@ -310,9 +335,17 @@ final class Rules {
             folder = apps.get(pkg);
             if (folder != null) how = "앱 분류표";
         }
+        if (folder == null && appName != null && !KAKAO_TALK.equals(pkg)) {
+            folder = bestMatch(appName, appNameKeywords);
+            if (folder != null) how = "앱 이름";
+        }
         if (folder == null) {
             folder = bestMatch(all, folderKeywords);
             if (folder != null) how = "내용 키워드";
+        }
+        if (folder == null && appKind != null) {
+            folder = appCategoryFallback.get(appKind);
+            if (folder != null) how = "앱 종류(" + appKind + ")";
         }
         if (folder == null && androidCat != null) {
             folder = androidFallback.get(androidCat);

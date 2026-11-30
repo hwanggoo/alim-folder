@@ -216,7 +216,7 @@ public class AdListenerService extends NotificationListenerService {
                 Store.noteApp(this, seenKey, seenLabel, "그대로 (버튼이 중요한 알림)");
                 return;
             }
-            Rules.Result r = Rules.get(this).classify(pkg, title, all, n.category, messaging, Store.keywords(this));
+            Rules.Result r = Rules.get(this).classify(pkg, app, appKind(this, pkg), title, all, n.category, messaging, Store.keywords(this));
             Store.log(this, head + "\n→ " + r.folder + (r.ad ? " · 광고" : "") + " · " + r.action + "  [" + r.reason + "]");
             if (Rules.KEEP.equals(r.action)) {
                 Store.noteApp(this, seenKey, seenLabel, "그대로 (" + r.reason + ")");
@@ -536,6 +536,25 @@ public class AdListenerService extends NotificationListenerService {
 
     private static String str(CharSequence cs) {
         return cs == null ? "" : cs.toString();
+    }
+
+    /** 설치 정보에 적힌 앱 종류 (지도·게임·뉴스 등). 없으면 null */
+    static String appKind(Context c, String pkg) {
+        try {
+            int k = c.getPackageManager().getApplicationInfo(pkg, 0).category;
+            switch (k) {
+                case android.content.pm.ApplicationInfo.CATEGORY_MAPS: return "maps";
+                case android.content.pm.ApplicationInfo.CATEGORY_GAME: return "game";
+                case android.content.pm.ApplicationInfo.CATEGORY_NEWS: return "news";
+                case android.content.pm.ApplicationInfo.CATEGORY_SOCIAL: return "social";
+                case android.content.pm.ApplicationInfo.CATEGORY_AUDIO: return "audio";
+                case android.content.pm.ApplicationInfo.CATEGORY_VIDEO: return "video";
+                case android.content.pm.ApplicationInfo.CATEGORY_IMAGE: return "image";
+                default: return null;
+            }
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     static String appLabel(Context c, String pkg) {

@@ -65,7 +65,7 @@ public class SettingsActivity extends Activity {
             Toast.makeText(this, on ? "새로 오는 알림부터 카테고리별로 묶어요" : "카테고리 묶기를 껐어요",
                     Toast.LENGTH_SHORT).show();
         });
-        TextView note = ui.label("알람·통화·다운로드·스크린샷 알림은 버튼이 중요해서 그대로 둬요.\n폴더 버튼을 길게 누르면 중요도(색)를 바꿀 수 있어요.", 12, ui.sub, false);
+        TextView note = ui.label("모든 알림을 폴더로 정리해요. 예외: 친구와의 대화, 인증번호·결제 승인, 알람·통화·다운로드·스크린샷.\n폴더 버튼을 길게 누르면 중요도(색)를 바꿀 수 있어요.", 12, ui.sub, false);
         note.setPadding(ui.dp(4), ui.dp(8), ui.dp(4), 0);
         root.addView(note);
 

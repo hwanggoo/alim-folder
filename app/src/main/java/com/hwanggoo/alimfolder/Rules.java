@@ -293,7 +293,7 @@ final class Rules {
                 r.folder = MESSENGER; r.ad = false; r.action = KEEP; r.reason = "카카오톡 대화";
                 return r;
             }
-        } else if (!marked && (messaging || MESSENGER.equals(apps.get(pkg)))) {
+        } else if (!marked && messaging) {   // 메일 앱 알림은 대화가 아니므로 메신저·메일 폴더로 묶음
             r.folder = MESSENGER; r.ad = false; r.action = KEEP; r.reason = "메신저";
             return r;
         }

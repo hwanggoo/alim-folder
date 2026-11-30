@@ -296,15 +296,11 @@ public class AdListenerService extends NotificationListenerService {
                 List<Store.Item> items = e.getValue();
                 if (items.isEmpty() || budget < 2) continue;
                 String folder = e.getKey();
-                int show = Math.min(items.size(), Math.min(CHILD_LIMIT, budget - 1));
-                for (int i = 0; i < show; i++) {
-                    Store.Item it = items.get(i);
-                    nm.notify(it.id, ID_CHILD, child(c, folder, it));
-                    keep.add(it.id + "|" + ID_CHILD);
-                }
-                nm.notify(TAG_SUMMARY + folder, ID_SUMMARY, summary(c, folder, items, show, order));
+                // 폴더 하나 = 알림 카드 하나. (삼성 알림창은 앱 안의 묶음을 풀어서 보여주기 때문에
+                //  알림을 하나씩 따로 올리면 같은 폴더가 여러 카드로 흩어짐 → 카드 안에 목록으로 넣는다)
+                nm.notify(TAG_SUMMARY + folder, ID_SUMMARY, folderCard(c, folder, items, order));
                 keep.add(TAG_SUMMARY + folder + "|" + ID_SUMMARY);
-                budget -= show + 1;
+                budget -= 1;
                 order++;
             }
             // 더 이상 필요 없는 알림(지워진 항목, 예전 버전 알림) 정리
@@ -320,30 +316,46 @@ public class AdListenerService extends NotificationListenerService {
         return Rules.AD_FOLDER.equals(folder) ? CHANNEL_ID : CATEGORY_CHANNEL_ID;
     }
 
-    /** 폴더 묶음(그룹 요약). 누르면 앱이 아니라 묶음이 펼쳐지도록 contentIntent를 두지 않는다. */
-    private static Notification summary(Context c, String folder, List<Store.Item> items, int shown, int order) {
-        Rules rules = Rules.get(c);
-        Notification.InboxStyle style = new Notification.InboxStyle();
-        for (int i = 0; i < Math.min(5, items.size()); i++) style.addLine(line(items.get(i)));
-        if (items.size() > shown) style.setSummaryText("+" + (items.size() - shown) + "개는 앱에서 보기");
+    private static final int CARD_LINES = 6;   // 카드를 펼쳤을 때 보이는 줄 수
 
-        return new Notification.Builder(c, channelFor(folder))
+    /**
+     * 폴더 카드: 제목 = 🟠 금융 폴더 · 3개, 펼치면 최근 알림 목록(앱 이름 굵게).
+     * 버튼: 최근 알림 열기(원래 앱) · 전체 보기(이 앱의 폴더 화면) · 모두 지우기.
+     * 카드 본문에는 열기 동작을 두지 않아 눌러도 앱으로 넘어가지 않고 펼쳐 보기만 한다.
+     */
+    private static Notification folderCard(Context c, String folder, List<Store.Item> items, int order) {
+        Rules rules = Rules.get(c);
+        Store.Item latest = items.get(0);
+        Notification.InboxStyle style = new Notification.InboxStyle()
+                .setBigContentTitle(rules.emoji(c, folder) + " " + folder + " 폴더 · " + items.size() + "개");
+        for (int i = 0; i < Math.min(CARD_LINES, items.size()); i++) style.addLine(boldLine(items.get(i)));
+        if (items.size() > CARD_LINES) style.setSummaryText("+" + (items.size() - CARD_LINES) + "개 더 · 전체 보기에서 확인");
+
+        Notification.Builder b = new Notification.Builder(c, channelFor(folder))
                 .setSmallIcon(Rules.icon(folder))
                 .setColor(rules.color(c, folder))
                 .setContentTitle(rules.emoji(c, folder) + " " + folder + " 폴더 · " + items.size() + "개")
-                .setContentText(line(items.get(0)))
+                .setContentText(boldLine(latest))
                 .setLargeIcon(folderTile(c, folder, null))
                 .setStyle(style)
-                .setGroup(GROUP_PREFIX + folder)
-                .setGroupSummary(true)
-                .setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+                .setNumber(items.size())
                 .setSortKey(String.format(Locale.ROOT, "%02d", order))
                 .setOnlyAlertOnce(true)
                 .setShowWhen(true)
-                .setWhen(items.get(0).time)
+                .setWhen(latest.time)
+                .addAction(new Notification.Action.Builder(null, latest.app + " 열기", childIntent(c, latest)).build())
                 .addAction(new Notification.Action.Builder(null, "전체 보기", openIntent(c, folder)).build())
-                .addAction(new Notification.Action.Builder(null, "모두 지우기", ClearReceiver.intent(c, folder)).build())
-                .build();
+                .addAction(new Notification.Action.Builder(null, "모두 지우기", ClearReceiver.intent(c, folder)).build());
+        return b.build();
+    }
+
+    /** 목록 한 줄: **앱 이름**  제목 · 내용 */
+    private static CharSequence boldLine(Store.Item it) {
+        String body = it.title.isEmpty() ? it.text : (it.text.isEmpty() ? it.title : it.title + " · " + it.text);
+        android.text.SpannableString sp = new android.text.SpannableString(it.app + "  " + body.replace('\n', ' '));
+        sp.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, it.app.length(),
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return sp;
     }
 
     /** 묶음 안에 펼쳐지는 원래 알림. 누르면 원래 앱 화면이 열린다. */

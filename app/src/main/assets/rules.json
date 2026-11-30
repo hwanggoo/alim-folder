@@ -377,7 +377,9 @@
     "com.sec.android.gallery3d": "폰·사진·건강",
     "com.google.android.apps.photos": "폰·사진·건강",
     "com.samsung.android.forest": "폰·사진·건강",
-    "com.google.android.gms": "폰·사진·건강"
+    "com.google.android.gms": "폰·사진·건강",
+    "com.kakaopay.invest": "금융",
+    "com.kakaopaysec.app": "금융"
   },
   "importance": {
     "levels": [
@@ -421,9 +423,6 @@
       "transport",
       "progress",
       "service",
-      "status",
-      "reminder",
-      "event",
       "sys"
     ],
     "apps": [

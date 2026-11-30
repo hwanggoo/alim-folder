@@ -99,6 +99,20 @@ public class AdListenerService extends NotificationListenerService {
         rebind(c);
     }
 
+    /** 앱 폴더를 바꾼 직후, 지금 알림창에 떠 있는 그 앱 알림을 바로 다시 분류한다. */
+    static void reprocess(String pkg) {
+        AdListenerService s = instance;
+        if (s == null) return;
+        try {
+            StatusBarNotification[] active = s.getActiveNotifications();
+            if (active == null) return;
+            for (StatusBarNotification sbn : active) {
+                if (pkg.equals(sbn.getPackageName())) s.handle(sbn);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
     /** 지금 떠 있는 상시 알림(걸음 수·실행 중 표시 등). 다른 앱이 지울 수 없어서 목록만 보여준다. */
     static List<StatusBarNotification> ongoing(Context c) {
         List<StatusBarNotification> out = new ArrayList<>();
@@ -174,18 +188,42 @@ public class AdListenerService extends NotificationListenerService {
 
         String pkg = sbn.getPackageName();
         String app = appLabel(this, pkg);
-        if (Rules.get(this).keep(pkg, n.category, all)) {
-            Store.log(this, app + " (" + pkg + ")\n" + (title.isEmpty() ? text : title)
-                    + "\n→ 그대로  [알람·통화·다운로드 등 버튼이 중요한 알림]");
+        String head = app + " (" + pkg + ")\n" + (title.isEmpty() ? text : title);
+        String folder, category;
+        boolean ad;
+
+        String forced = Store.appFolder(this, pkg);   // 내가 직접 정한 폴더가 최우선
+        if (Store.KEEP_AS_IS.equals(forced)) {
+            Store.log(this, head + "\n→ 그대로  [내가 지정]");
+            Store.noteApp(this, pkg, app, "그대로 두기 (직접 지정)");
             return;
+        } else if (forced != null) {
+            folder = forced;
+            category = forced;
+            ad = Rules.AD_FOLDER.equals(forced);
+            Store.log(this, head + "\n→ " + forced + "  [내가 지정]");
+            Store.noteApp(this, pkg, app, forced + " 폴더 (직접 지정)");
+        } else {
+            if (Rules.get(this).keep(pkg, n.category, all)) {
+                Store.log(this, head + "\n→ 그대로  [알람·통화·다운로드 등 버튼이 중요한 알림]");
+                Store.noteApp(this, pkg, app, "그대로 (버튼이 중요한 알림)");
+                return;
+            }
+            Rules.Result r = Rules.get(this).classify(pkg, title, all, n.category, messaging, Store.keywords(this));
+            Store.log(this, head + "\n→ " + r.folder + (r.ad ? " · 광고" : "") + " · " + r.action + "  [" + r.reason + "]");
+            if (Rules.KEEP.equals(r.action)) {
+                Store.noteApp(this, pkg, app, "그대로 (" + r.reason + ")");
+                return;
+            }
+            if (Rules.BUNDLE.equals(r.action) && !Store.isCategoryEnabled(this)) {
+                Store.noteApp(this, pkg, app, "그대로 (카테고리 묶기 꺼짐)");
+                return;
+            }
+            folder = r.targetFolder();
+            category = r.folder;
+            ad = r.ad;
+            Store.noteApp(this, pkg, app, folder + " 폴더 (자동)");
         }
-        Rules.Result r = Rules.get(this).classify(pkg, title, all, n.category, messaging, Store.keywords(this));
-
-        Store.log(this, app + " (" + pkg + ")\n" + (title.isEmpty() ? text : title)
-                + "\n→ " + r.folder + (r.ad ? " · 광고" : "") + " · " + r.action + "  [" + r.reason + "]");
-
-        if (Rules.KEEP.equals(r.action)) return;
-        if (Rules.BUNDLE.equals(r.action) && !Store.isCategoryEnabled(this)) return;
 
         Store.Item item = new Store.Item();
         item.key = sbn.getKey();
@@ -195,9 +233,9 @@ public class AdListenerService extends NotificationListenerService {
         item.title = title;
         item.text = big.isEmpty() ? text : big;
         item.time = sbn.getPostTime();
-        item.folder = r.targetFolder();
-        item.category = r.folder;
-        item.ad = r.ad;
+        item.folder = folder;
+        item.category = category;
+        item.ad = ad;
 
         String replaced = Store.add(this, item);
         synchronized (INTENTS) {

@@ -34,7 +34,65 @@ final class Store {
         boolean ad;
     }
 
+    /** 앱별 폴더 지정: 폴더에 넣지 않고 그대로 두기 */
+    static final String KEEP_AS_IS = "__keep__";
+    private static final int MAX_SEEN = 80;
+
     private Store() {}
+
+    /** 사용자가 직접 정한 앱의 폴더 (없으면 null = 자동 분류) */
+    static String appFolder(Context c, String pkg) {
+        return prefs(c).getString("app_" + pkg, null);
+    }
+
+    static void setAppFolder(Context c, String pkg, String folder) {
+        SharedPreferences.Editor e = prefs(c).edit();
+        if (folder == null) e.remove("app_" + pkg); else e.putString("app_" + pkg, folder);
+        e.apply();
+    }
+
+    /** 최근 알림을 보낸 앱 기록 (앱별 폴더 지정 목록용): pkg → [이름, 처리 결과, 시간] */
+    static synchronized void noteApp(Context c, String pkg, String label, String result) {
+        try {
+            JSONObject all = new JSONObject(prefs(c).getString("seen", "{}"));
+            JSONObject o = new JSONObject();
+            o.put("label", label);
+            o.put("result", result);
+            o.put("time", System.currentTimeMillis());
+            all.put(pkg, o);
+            if (all.length() > MAX_SEEN) {
+                String oldest = null; long t = Long.MAX_VALUE;
+                for (java.util.Iterator<String> it = all.keys(); it.hasNext(); ) {
+                    String k = it.next();
+                    long tk = all.getJSONObject(k).optLong("time");
+                    if (tk < t) { t = tk; oldest = k; }
+                }
+                if (oldest != null) all.remove(oldest);
+            }
+            prefs(c).edit().putString("seen", all.toString()).apply();
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** 최근 앱 목록, 최신순: {pkg, 이름, 처리 결과} */
+    static List<String[]> seenApps(Context c) {
+        List<String[]> out = new ArrayList<>();
+        List<Long> times = new ArrayList<>();
+        try {
+            JSONObject all = new JSONObject(prefs(c).getString("seen", "{}"));
+            for (java.util.Iterator<String> it = all.keys(); it.hasNext(); ) {
+                String k = it.next();
+                JSONObject o = all.getJSONObject(k);
+                long t = o.optLong("time");
+                int i = 0;
+                while (i < times.size() && times.get(i) > t) i++;
+                times.add(i, t);
+                out.add(i, new String[]{k, o.optString("label", k), o.optString("result", "")});
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
 
     static SharedPreferences prefs(Context c) {
         return c.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -144,6 +202,19 @@ final class Store {
         while (items.size() > MAX_ITEMS) items.remove(items.size() - 1);
         save(c, items);
         return replacedId;
+    }
+
+    /** 이미 모인 한 앱의 알림을 다른 폴더로 옮김 (앱별 폴더 지정 직후) */
+    static synchronized void moveApp(Context c, String pkg, String folder) {
+        List<Item> items = load(c);
+        for (Item it : items) {
+            if (pkg.equals(it.pkg)) {
+                it.folder = folder;
+                it.category = folder;
+                it.ad = Rules.AD_FOLDER.equals(folder);
+            }
+        }
+        save(c, items);
     }
 
     static synchronized void remove(Context c, String id) {

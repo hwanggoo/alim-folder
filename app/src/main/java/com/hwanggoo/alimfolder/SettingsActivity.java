@@ -69,6 +69,10 @@ public class SettingsActivity extends Activity {
         note.setPadding(ui.dp(4), ui.dp(8), ui.dp(4), 0);
         root.addView(note);
 
+        section(root, "앱별 폴더");
+        LinearLayout gA = group(root);
+        row(gA, "앱별 폴더 지정", "이 앱 알림은 항상 ○○ 폴더로 · 그대로 두기").setOnClickListener(v -> AppFolders.show(this, null));
+
         // 광고 키워드
         section(root, "광고로 볼 단어 추가");
         LinearLayout g2 = group(root);
@@ -131,7 +135,8 @@ public class SettingsActivity extends Activity {
 
     private String versionName() {
         try {
-            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            return pi.versionName + " (빌드 " + pi.versionCode + ")";
         } catch (Exception e) {
             return "";
         }

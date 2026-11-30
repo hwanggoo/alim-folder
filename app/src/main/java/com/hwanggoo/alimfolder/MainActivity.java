@@ -136,9 +136,20 @@ public class MainActivity extends Activity
                 new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
         root.addView(permButton, margins(0, 0, 0, 10));
 
-        TextView ongoing = ui.cardButton("상시 알림 정리 (걸음 수 등)");
+        // 카드 버튼 두 개: 상시 알림 정리 / 앱별 폴더 지정
+        LinearLayout cardsRow = new LinearLayout(this);
+        cardsRow.setOrientation(LinearLayout.HORIZONTAL);
+        TextView ongoing = ui.cardButton("상시 알림 정리");
         ongoing.setOnClickListener(v -> showOngoing());
-        root.addView(ongoing);
+        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        half.setMargins(0, 0, dp(5), 0);
+        cardsRow.addView(ongoing, half);
+        TextView appFolders = ui.cardButton("앱별 폴더 지정");
+        appFolders.setOnClickListener(v -> AppFolders.show(this, this::reload));
+        LinearLayout.LayoutParams half2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        half2.setMargins(dp(5), 0, 0, 0);
+        cardsRow.addView(appFolders, half2);
+        root.addView(cardsRow);
 
         // 폴더 버튼 줄
         HorizontalScrollView chipScroll = new HorizontalScrollView(this);
@@ -179,7 +190,7 @@ public class MainActivity extends Activity
         countRow.addView(clear);
         root.addView(countRow);
 
-        TextView hint = ui.label("누르면 원래 앱 열기 · 길게 누르면 삭제", 12, ui.sub, false);
+        TextView hint = ui.label("누르면 원래 앱 열기 · 길게 누르면 삭제·폴더 바꾸기", 12, ui.sub, false);
         hint.setPadding(0, 0, 0, dp(6));
         root.addView(hint);
 
@@ -199,9 +210,18 @@ public class MainActivity extends Activity
                 AdListenerService.openItem(this, items.get(pos)));
         list.setOnItemLongClickListener((p, v, pos, id) -> {
             Store.Item it = items.get(pos);
-            Store.remove(this, it.id);
-            AdListenerService.forget(it.id);
-            AdListenerService.refreshFolder(this);
+            new AlertDialog.Builder(this)
+                    .setTitle(it.app)
+                    .setItems(new String[]{"이 알림 삭제", it.app + " 알림 폴더 바꾸기"}, (d, w) -> {
+                        if (w == 0) {
+                            Store.remove(this, it.id);
+                            AdListenerService.forget(it.id);
+                            AdListenerService.refreshFolder(this);
+                        } else {
+                            AppFolders.pick(this, it.pkg, it.app, this::reload);
+                        }
+                    })
+                    .show();
             return true;
         });
         root.addView(list, new LinearLayout.LayoutParams(

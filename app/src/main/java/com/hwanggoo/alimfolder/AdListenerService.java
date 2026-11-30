@@ -304,13 +304,15 @@ public class AdListenerService extends NotificationListenerService {
     /** 묶음 안에 펼쳐지는 원래 알림. 누르면 원래 앱 화면이 열린다. */
     private static Notification child(Context c, String folder, Store.Item it) {
         Rules rules = Rules.get(c);
-        String body = it.title.isEmpty() ? it.text : (it.text.isEmpty() ? it.title : it.title + " · " + it.text);
-        String big = it.title.isEmpty() ? it.text : (it.text.isEmpty() ? it.title : it.title + "\n" + it.text);
+        // 제목 = 폴더 이름 (분류가 먼저 보이게), 내용 = 앱 이름 · 알림 내용
+        String msg = it.title.isEmpty() ? it.text : (it.text.isEmpty() ? it.title : it.title + " · " + it.text);
+        String body = it.app + " · " + msg;
+        String big = it.app + " · " + (it.title.isEmpty() ? it.text : (it.text.isEmpty() ? it.title : it.title + "\n" + it.text));
         Notification.Builder b = new Notification.Builder(c, channelFor(folder))
                 .setSmallIcon(Rules.icon(folder))
                 .setColor(rules.color(c, folder))
                 // 삼성 알림창은 묶음 제목 대신 첫 알림을 보여주므로, 폴더 이름을 제목 맨 앞에 둔다
-                .setContentTitle(rules.emoji(c, folder) + " " + folder + " · " + it.app)
+                .setContentTitle(rules.emoji(c, folder) + " " + folder + " 폴더")
                 .setContentText(body)
                 .setStyle(new Notification.BigTextStyle().bigText(big))
                 .setGroup(GROUP_PREFIX + folder)

@@ -38,12 +38,24 @@ jobs:
               -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
           keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep SHA256 | head -1
+          echo "ALIM_KEYSTORE=$HOME/.android/debug.keystore" >> "$GITHUB_ENV"
 
       - name: Build debug APK
         run: gradle assembleDebug --stacktrace
 
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk AlimFolder.apk
+
+      - name: Check signature vs previous release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SIGNER=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner
+          echo "THIS BUILD:"; $SIGNER verify --print-certs AlimFolder.apk | grep "SHA-256" | tee now.txt
+          if gh release download -R ${{ github.repository }} --pattern AlimFolder.apk -D prev 2>/dev/null; then
+            echo "PREVIOUS RELEASE:"; $SIGNER verify --print-certs prev/AlimFolder.apk | grep "SHA-256" | tee prev.txt
+            if cmp -s now.txt prev.txt; then echo "SAME_KEY=yes"; else echo "SAME_KEY=no"; fi
+          fi
 
       - uses: actions/upload-artifact@v4
         with:

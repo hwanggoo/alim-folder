@@ -224,6 +224,12 @@ final class Rules {
         return col == null ? 0xFF8E8E93 : col;
     }
 
+    /** 라이트 팔레트의 진한 색 (알림창 그림처럼 모드와 상관없이 쓰는 곳). */
+    int colorLight(Context c, String folder) {
+        Integer col = levelColor.get(importance(c, folder));
+        return col == null ? 0xFF707078 : col;
+    }
+
     /** 배경 = 같은 색에 투명도만 준 것 (라이트 12%, 다크 18%). 어떤 바탕에도 자연스럽게 섞인다. */
     int tint(Context c, String folder) {
         return withAlpha(color(c, folder), isNight(c) ? tintDark : tintLight);

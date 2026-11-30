@@ -285,9 +285,9 @@ public class AdListenerService extends NotificationListenerService {
         return new Notification.Builder(c, channelFor(folder))
                 .setSmallIcon(Rules.icon(folder))
                 .setColor(rules.color(c, folder))
-                .setContentTitle(rules.emoji(c, folder) + " " + folder + " · " + items.size() + "개")
+                .setContentTitle(rules.emoji(c, folder) + " " + folder + " 폴더 · " + items.size() + "개")
                 .setContentText(line(items.get(0)))
-                .setSubText(folder)
+                .setLargeIcon(folderTile(c, folder, null))
                 .setStyle(style)
                 .setGroup(GROUP_PREFIX + folder)
                 .setGroupSummary(true)
@@ -304,13 +304,15 @@ public class AdListenerService extends NotificationListenerService {
     /** 묶음 안에 펼쳐지는 원래 알림. 누르면 원래 앱 화면이 열린다. */
     private static Notification child(Context c, String folder, Store.Item it) {
         Rules rules = Rules.get(c);
+        String body = it.title.isEmpty() ? it.text : (it.text.isEmpty() ? it.title : it.title + " · " + it.text);
+        String big = it.title.isEmpty() ? it.text : (it.text.isEmpty() ? it.title : it.title + "\n" + it.text);
         Notification.Builder b = new Notification.Builder(c, channelFor(folder))
                 .setSmallIcon(Rules.icon(folder))
                 .setColor(rules.color(c, folder))
-                .setContentTitle(it.title.isEmpty() ? it.app : it.app + " · " + it.title)
-                .setContentText(it.text)
-                .setStyle(new Notification.BigTextStyle().bigText(it.text))
-                .setSubText(folder)
+                // 삼성 알림창은 묶음 제목 대신 첫 알림을 보여주므로, 폴더 이름을 제목 맨 앞에 둔다
+                .setContentTitle(rules.emoji(c, folder) + " " + folder + " · " + it.app)
+                .setContentText(body)
+                .setStyle(new Notification.BigTextStyle().bigText(big))
                 .setGroup(GROUP_PREFIX + folder)
                 .setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
                 .setSortKey(String.format(Locale.ROOT, "%019d", Long.MAX_VALUE - it.time))
@@ -328,8 +330,8 @@ public class AdListenerService extends NotificationListenerService {
                 if (acts[i] != null) b.addAction(acts[i]);
             }
         }
-        Bitmap icon = appIcon(c, it.pkg);
-        if (icon != null) b.setLargeIcon(icon);
+        // 오른쪽 그림: 폴더 색 타일 + 원래 앱 아이콘 배지
+        b.setLargeIcon(folderTile(c, folder, it.pkg));
         return b.build();
     }
 
@@ -358,6 +360,62 @@ public class AdListenerService extends NotificationListenerService {
     private static String line(Store.Item it) {
         String body = it.title.isEmpty() ? it.text : it.title;
         return it.app + " · " + body;
+    }
+
+    private static final Map<String, Bitmap> TILES = new HashMap<>();
+
+    /**
+     * 알림창 오른쪽에 들어가는 폴더 그림. 삼성 알림창은 왼쪽에 항상 앱 아이콘을 그려서
+     * 폴더마다 다른 아이콘·색은 이 그림(큰 아이콘)으로 보여준다.
+     * 옅은 폴더색 타일 + 진한 선 아이콘, pkg가 있으면 오른쪽 아래에 원래 앱 아이콘 배지.
+     */
+    static Bitmap folderTile(Context c, String folder, String pkg) {
+        Rules rules = Rules.get(c);
+        int deep = rules.colorLight(c, folder);
+        String key = folder + "|" + deep + "|" + pkg;
+        synchronized (TILES) {
+            if (TILES.containsKey(key)) return TILES.get(key);
+        }
+        int s = Math.round(64 * c.getResources().getDisplayMetrics().density);
+        Bitmap bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Canvas cv = new Canvas(bmp);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        // 옅은 배경 = 진한 색 14% + 흰색 (불투명이라 어떤 알림창 배경에서도 같은 색)
+        int r = Math.round(0.14f * android.graphics.Color.red(deep) + 0.86f * 255);
+        int g = Math.round(0.14f * android.graphics.Color.green(deep) + 0.86f * 255);
+        int bl = Math.round(0.14f * android.graphics.Color.blue(deep) + 0.86f * 255);
+        p.setColor(android.graphics.Color.rgb(r, g, bl));
+        cv.drawRoundRect(0, 0, s, s, s * 0.3f, s * 0.3f, p);
+        boolean badge = pkg != null;
+        try {
+            Drawable icon = c.getDrawable(Rules.icon(folder)).mutate();
+            icon.setTint(deep);
+            int in = Math.round(s * (badge ? 0.16f : 0.2f));
+            int shift = badge ? Math.round(s * 0.06f) : 0;
+            icon.setBounds(in - shift, in - shift, s - in - shift, s - in - shift);
+            icon.draw(cv);
+        } catch (Exception ignored) {
+        }
+        if (badge) {
+            Bitmap app = appIcon(c, pkg);
+            if (app != null) {
+                float d = s * 0.46f, x = s - d, y = s - d;
+                p.setColor(android.graphics.Color.WHITE);
+                cv.drawCircle(x + d / 2, y + d / 2, d / 2, p);
+                float pad = s * 0.03f;
+                android.graphics.RectF dst = new android.graphics.RectF(x + pad, y + pad, x + d - pad, y + d - pad);
+                android.graphics.Path clip = new android.graphics.Path();
+                clip.addOval(dst, android.graphics.Path.Direction.CW);
+                cv.save();
+                cv.clipPath(clip);
+                cv.drawBitmap(app, null, dst, new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+                cv.restore();
+            }
+        }
+        synchronized (TILES) {
+            TILES.put(key, bmp);
+        }
+        return bmp;
     }
 
     private static Bitmap appIcon(Context c, String pkg) {

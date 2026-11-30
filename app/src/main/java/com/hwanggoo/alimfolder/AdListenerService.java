@@ -100,7 +100,9 @@ public class AdListenerService extends NotificationListenerService {
     }
 
     /** 앱 폴더를 바꾼 직후, 지금 알림창에 떠 있는 그 앱 알림을 바로 다시 분류한다. */
-    static void reprocess(String pkg) {
+    static void reprocess(String key) {
+        int bar = key.indexOf('|');
+        String pkg = bar < 0 ? key : key.substring(0, bar);
         AdListenerService s = instance;
         if (s == null) return;
         try {
@@ -192,37 +194,42 @@ public class AdListenerService extends NotificationListenerService {
         String folder, category;
         boolean ad;
 
-        String forced = Store.appFolder(this, pkg);   // 내가 직접 정한 폴더가 최우선
+        // 카카오톡은 보낸 사람(채널)별로 기록·지정 ("com.kakao.talk|메가쇼")
+        boolean kakao = "com.kakao.talk".equals(pkg) && !title.isEmpty();
+        String seenKey = kakao ? pkg + "|" + title : pkg;
+        String seenLabel = kakao ? "카톡 · " + title : app;
+        String forced = kakao ? Store.appFolder(this, seenKey) : null;   // 내가 직접 정한 폴더가 최우선
+        if (forced == null) forced = Store.appFolder(this, pkg);
         if (Store.KEEP_AS_IS.equals(forced)) {
             Store.log(this, head + "\n→ 그대로  [내가 지정]");
-            Store.noteApp(this, pkg, app, "그대로 두기 (직접 지정)");
+            Store.noteApp(this, seenKey, seenLabel, "그대로 두기 (직접 지정)");
             return;
         } else if (forced != null) {
             folder = forced;
             category = forced;
             ad = Rules.AD_FOLDER.equals(forced);
             Store.log(this, head + "\n→ " + forced + "  [내가 지정]");
-            Store.noteApp(this, pkg, app, forced + " 폴더 (직접 지정)");
+            Store.noteApp(this, seenKey, seenLabel, forced + " 폴더 (직접 지정)");
         } else {
             if (Rules.get(this).keep(pkg, n.category, all)) {
                 Store.log(this, head + "\n→ 그대로  [알람·통화·다운로드 등 버튼이 중요한 알림]");
-                Store.noteApp(this, pkg, app, "그대로 (버튼이 중요한 알림)");
+                Store.noteApp(this, seenKey, seenLabel, "그대로 (버튼이 중요한 알림)");
                 return;
             }
             Rules.Result r = Rules.get(this).classify(pkg, title, all, n.category, messaging, Store.keywords(this));
             Store.log(this, head + "\n→ " + r.folder + (r.ad ? " · 광고" : "") + " · " + r.action + "  [" + r.reason + "]");
             if (Rules.KEEP.equals(r.action)) {
-                Store.noteApp(this, pkg, app, "그대로 (" + r.reason + ")");
+                Store.noteApp(this, seenKey, seenLabel, "그대로 (" + r.reason + ")");
                 return;
             }
             if (Rules.BUNDLE.equals(r.action) && !Store.isCategoryEnabled(this)) {
-                Store.noteApp(this, pkg, app, "그대로 (카테고리 묶기 꺼짐)");
+                Store.noteApp(this, seenKey, seenLabel, "그대로 (카테고리 묶기 꺼짐)");
                 return;
             }
             folder = r.targetFolder();
             category = r.folder;
             ad = r.ad;
-            Store.noteApp(this, pkg, app, folder + " 폴더 (자동)");
+            Store.noteApp(this, seenKey, seenLabel, folder + " 폴더 (자동)");
         }
 
         Store.Item item = new Store.Item();

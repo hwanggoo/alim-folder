@@ -212,13 +212,15 @@ public class MainActivity extends Activity
             Store.Item it = items.get(pos);
             new AlertDialog.Builder(this)
                     .setTitle(it.app)
-                    .setItems(new String[]{"이 알림 삭제", it.app + " 알림 폴더 바꾸기"}, (d, w) -> {
+                    .setItems(new String[]{"이 알림 삭제", ("com.kakao.talk".equals(it.pkg) && !it.title.isEmpty() ? "카톡 · " + it.title : it.app) + " 알림 폴더 바꾸기"}, (d, w) -> {
                         if (w == 0) {
                             Store.remove(this, it.id);
                             AdListenerService.forget(it.id);
                             AdListenerService.refreshFolder(this);
                         } else {
-                            AppFolders.pick(this, it.pkg, it.app, this::reload);
+                            boolean kakao = "com.kakao.talk".equals(it.pkg) && !it.title.isEmpty();
+                            AppFolders.pick(this, kakao ? it.pkg + "|" + it.title : it.pkg,
+                                    kakao ? "카톡 · " + it.title : it.app, this::reload);
                         }
                     })
                     .show();

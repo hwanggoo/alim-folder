@@ -289,7 +289,7 @@ final class Rules {
         String kakaoFolder = null;
         if (KAKAO_TALK.equals(pkg)) {
             kakaoFolder = bestMatch(title, kakaoHint);
-            if (kakaoFolder == null && messaging && !marked) {
+            if (kakaoFolder == null && messaging && !marked && !kakaoChannelLike(title, all)) {
                 r.folder = MESSENGER; r.ad = false; r.action = KEEP; r.reason = "카카오톡 대화";
                 return r;
             }
@@ -329,6 +329,32 @@ final class Rules {
         }
         r.reason = how + (r.ad ? " + 광고 판별" : "");
         return r;
+    }
+
+    private static final java.util.regex.Pattern MASKED_NAME =
+            java.util.regex.Pattern.compile("[가-힣A-Za-z]\\*+[가-힣A-Za-z]?\\s*(고객)?님");
+
+    private static final java.util.regex.Pattern BRACKET =
+            java.util.regex.Pattern.compile("\\[([^\\]]{2,20})\\]");
+
+    /**
+     * 카카오톡 채널(기업) 메시지 추정: 친구 대화와 알림 모양이 같아서 내용으로 구분.
+     * 가려진 이름(황*경님), 수신거부·알림톡 안내, 보낸 이름이 대괄호 머리말로 다시 붙은 경우([NICE지키미]).
+     * "[사진]" 같은 일반 대괄호는 보낸 이름과 다르므로 해당 안 됨.
+     */
+    static boolean kakaoChannelLike(String title, String text) {
+        String t = text.trim();
+        if (MASKED_NAME.matcher(t).find()
+                || t.contains("수신거부") || t.contains("수신 거부") || t.contains("채널 추가")
+                || t.contains("채널을 추가") || t.contains("알림톡") || t.contains("친구톡")) return true;
+        if (title == null || title.trim().length() < 2) return false;
+        String name = title.trim().toLowerCase();
+        java.util.regex.Matcher m = BRACKET.matcher(t);
+        while (m.find()) {
+            String in = m.group(1).trim().toLowerCase();
+            if (in.contains(name) || name.contains(in)) return true;
+        }
+        return false;
     }
 
     // ---------- 유틸 ----------

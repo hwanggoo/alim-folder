@@ -106,9 +106,9 @@ final class Store {
         prefs(c).edit().putBoolean(KEY_ENABLED, on).apply();
     }
 
-    /** 광고가 아닌 알림도 카테고리 폴더로 묶을지 (기본 꺼짐) */
+    /** 광고가 아닌 알림도 카테고리 폴더로 묶을지 (기본 켜짐) */
     static boolean isCategoryEnabled(Context c) {
-        return prefs(c).getBoolean(KEY_CATEGORIES, false);
+        return prefs(c).getBoolean(KEY_CATEGORIES, true);
     }
 
     static void setCategoryEnabled(Context c, boolean on) {
@@ -205,10 +205,13 @@ final class Store {
     }
 
     /** 이미 모인 한 앱의 알림을 다른 폴더로 옮김 (앱별 폴더 지정 직후) */
-    static synchronized void moveApp(Context c, String pkg, String folder) {
+    static synchronized void moveApp(Context c, String key, String folder) {
+        int bar = key.indexOf('|');
+        String pkg = bar < 0 ? key : key.substring(0, bar);
+        String sender = bar < 0 ? null : key.substring(bar + 1);
         List<Item> items = load(c);
         for (Item it : items) {
-            if (pkg.equals(it.pkg)) {
+            if (pkg.equals(it.pkg) && (sender == null || sender.equals(it.title))) {
                 it.folder = folder;
                 it.category = folder;
                 it.ad = Rules.AD_FOLDER.equals(folder);

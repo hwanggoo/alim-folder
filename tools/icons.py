@@ -115,14 +115,7 @@ LEVEL = {'광고': '광고', '금융': '높음', '부동산': '높음', '결제�
 if __name__ == '__main__':
     for name, (_, paths) in ICONS.items():
         (DRAW / f'{name}.xml').write_text(vector(paths), encoding='utf-8')
-    # 런처 아이콘: 옅은 파랑 배경 + 진한 파랑 선 폴더 + 주황 점
-    dot = f"""
-    <path
-        android:fillColor="#FFE08A3C"
-        android:pathData="{circle(19.2, 6.4, 2.4)}" />"""
-    (DRAW / 'ic_launcher_fg.xml').write_text(vector([FOLDER], 108,
-        'android:scaleX="2.25"\n        android:scaleY="2.25"\n        android:translateX="27"\n        android:translateY="27"',
-        color='#FF2F6FD6', width=1.5, extra=dot), encoding='utf-8')
+    # 런처 아이콘(ic_launcher_fg/bg)은 광고 영상 로고 디자인으로 따로 관리 — 여기서 덮어쓰지 않음
 
     def svg(paths, col, w=1.6):
         return ''.join(f'<path fill="none" stroke="{col}" stroke-width="{w}" stroke-linecap="round" '

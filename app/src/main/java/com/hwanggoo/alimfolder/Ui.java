@@ -52,23 +52,17 @@ final class Ui {
         return ld;
     }
 
-    /** 앱 로고: 옅은 파랑 타일 + 진한 파랑 폴더 + 주황 점. */
+    /** 앱 로고 (앱 아이콘과 같음): 보라 그라데이션 타일 + 흰 폴더 + 노란 점. */
     Drawable logo(int sizeDp) {
         int s = dp(sizeDp);
-        GradientDrawable back = new GradientDrawable();
+        GradientDrawable back = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF7C83FF, 0xFF5B4BF0, 0xFF4C2FD1});
         back.setCornerRadius(s * 0.28f);
-        back.setColor(0xFFE7F0FF);
-        Drawable icon = c.getDrawable(R.drawable.ic_folder).mutate();
-        icon.setTint(0xFF2F6FD6);
-        GradientDrawable dot = new GradientDrawable();
-        dot.setShape(GradientDrawable.OVAL);
-        dot.setColor(0xFFE08A3C);
-        LayerDrawable ld = new LayerDrawable(new Drawable[]{back, icon, dot});
-        int in = Math.round(s * 0.19f);
-        ld.setLayerInset(1, in, in, in, in);
-        int d = Math.round(s * 0.17f);
-        int left = Math.round(s * 0.70f), top = Math.round(s * 0.17f);
-        ld.setLayerInset(2, left, top, s - left - d, s - top - d);
+        Drawable fg = c.getDrawable(R.drawable.ic_launcher_fg);
+        LayerDrawable ld = new LayerDrawable(new Drawable[]{back, fg});
+        // 앞면 그림은 108 중 가운데 72가 보이는 크기 → 바깥 여백만큼 키워서 아이콘과 같은 비율로
+        int out = -Math.round(s * 0.25f);
+        ld.setLayerInset(1, out, out, out, out);
         ld.setBounds(0, 0, s, s);
         return ld;
     }
